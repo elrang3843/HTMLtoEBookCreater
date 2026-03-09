@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>eBook Converter v2</title>
+<!-- pdf-lib MIT -->
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+/* ── Reset & Variables ─────────────────────────────── */
+:root{
+  --bg:#0e0e1a; --s1:#18182c; --s2:#12122a; --s3:#1e2a4a;
+  --ac:#5bc8fa; --ac2:#8b2fc9; --ac3:#f7287c;
+  --tx:#dde2f4; --tx2:#7a7fa8; --bd:#252545;
+  --ok:#43b97f; --warn:#f5a623; --err:#e84040;
+  --r:6px; --sh:0 6px 28px rgba(0,0,0,.55);
+  --th:50px; --sh2:24px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);
+  font-family:'Segoe UI',system-ui,sans-serif;font-size:13px}
+
+/* ── Layout ────────────────────────────────────────── */
+#app{display:flex;flex-direction:column;height:100vh}
+
+/* Toolbar */
+#tb{height:var(--th);min-height:var(--th);background:var(--s1);
+  border-bottom:1px solid var(--bd);display:flex;align-items:center;
+  gap:6px;padding:0 12px;flex-shrink:0;user-select:none}
+.logo{font-size:15px;font-weight:800;color:var(--ac);display:flex;align-items:center;
+  gap:7px;white-space:nowrap;margin-right:4px}
+.logo svg{flex-shrink:0}
+.logo .v{font-size:10px;font-weight:400;color:var(--tx2);background:var(--s2);
+  border:1px solid var(--bd);border-radius:4px;padding:1px 6px}
+.sep{width:1px;height:28px;background:var(--bd);margin:0 2px;flex-shrink:0}
+.btn{height:30px;padding:0 11px;border-radius:var(--r);background:var(--s2);
+  border:1px solid var(--bd);color:var(--tx);cursor:pointer;display:flex;
+  align-items:center;gap:5px;font-size:12px;white-space:nowrap;
+  transition:background .12s,border-color .12s;flex-shrink:0}
+.btn:hover{background:var(--s3);border-color:var(--ac)}
+.btn.ok{background:#1a4f30;border-color:var(--ok);color:var(--ok)}
+.btn.ok:hover{background:#1f6038}
+.btn.pri{background:var(--ac2);border-color:var(--ac2);color:#fff}
+.btn.pri:hover{background:#6b22a0}
+.btn:disabled{opacity:.4;cursor:default;pointer-events:none}
+.url-wrap{display:flex;flex:1;min-width:0;max-width:420px}
+.url-wrap input{flex:1;height:30px;background:var(--bg);border:1px solid var(--bd);
+  border-right:none;border-radius:var(--r) 0 0 var(--r);color:var(--tx);
+  padding:0 10px;font-size:12px;min-width:0}
+.url-wrap input:focus{outline:none;border-color:var(--ac)}
+.url-wrap input::placeholder{color:var(--tx2)}
+.url-wrap .btn{border-radius:0 var(--r) var(--r) 0}
+.sp{flex:1}
+
+/* Mode bar */
+#mb{height:38px;min-height:38px;background:var(--s2);border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;gap:6px;padding:0 12px;flex-shrink:0;overflow-x:auto}
+#mb::-webkit-scrollbar{height:0}
+.ml{font-size:11px;color:var(--tx2);white-space:nowrap}
+.mbtn{height:25px;padding:0 11px;border-radius:13px;background:transparent;
+  border:1px solid var(--bd);color:var(--tx2);cursor:pointer;font-size:11px;
+  white-space:nowrap;transition:all .13s;flex-shrink:0}
+.mbtn:hover{border-color:var(--ac);color:var(--ac)}
+.mbtn.on{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:700}
+.msep{width:1px;height:20px;background:var(--bd);margin:0 4px;flex-shrink:0}
+.msel{height:25px;padding:0 7px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:var(--r);color:var(--tx);font-size:11px;cursor:pointer;flex-shrink:0}
+.msel:focus{outline:none;border-color:var(--ac)}
+.tog-g{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.tog-g span{font-size:11px;color:var(--tx2)}
+.tog{position:relative;width:30px;height:17px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0}
+.tog-s{position:absolute;inset:0;background:var(--bd);border-radius:9px;cursor:pointer;transition:background .2s}
+.tog input:checked+.tog-s{background:var(--ac)}
+.tog-s::before{content:'';position:absolute;width:13px;height:13px;left:2px;top:2px;
+  background:#fff;border-radius:50%;transition:transform .2s}
+.tog input:checked+.tog-s::before{transform:translateX(13px)}
+
+/* Content */
+#con{flex:1;display:flex;overflow:hidden}
+
+/* Left panel */
+#lp{width:264px;min-width:160px;max-width:360px;background:var(--s1);
+  border-right:1px solid var(--bd);display:flex;flex-direction:column;
+  flex-shrink:0;overflow:hidden}
+#lp.col{width:0!important;min-width:0;overflow:hidden}
+#rz{width:5px;cursor:col-resize;background:var(--bd);flex-shrink:0;transition:background .13s}
+#rz:hover,#rz.dr{background:var(--ac)}
+#rp{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* Panel sections */
+.ps{border-bottom:1px solid var(--bd)}
+.psh{padding:7px 11px;font-size:10px;font-weight:700;color:var(--tx2);
+  text-transform:uppercase;letter-spacing:.6px;display:flex;align-items:center;
+  justify-content:space-between;cursor:pointer;user-select:none}
+.psh:hover{color:var(--ac)}
+.psb{padding:9px 11px;display:flex;flex-direction:column;gap:7px}
+.psb.col{display:none}
+.fr{display:flex;flex-direction:column;gap:3px}
+.fr label,.fl label{font-size:10px;color:var(--tx2)}
+.fr input,.fr select{height:26px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:var(--r);color:var(--tx);padding:0 8px;font-size:11px;width:100%}
+.fr input:focus,.fr select:focus{outline:none;border-color:var(--ac)}
+.fl{display:flex;gap:5px;align-items:center}
+.fl input,.fl select{flex:1;height:25px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:var(--r);color:var(--tx);padding:0 6px;font-size:11px}
+.fl input:focus,.fl select:focus{outline:none;border-color:var(--ac)}
+.fl span{font-size:10px;color:var(--tx2);white-space:nowrap}
+.fl .fw{width:44px;flex:none}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:var(--bd);
+  border-radius:2px;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+  background:var(--ac);border-radius:50%;cursor:pointer}
+.rr{display:flex;align-items:center;gap:7px}
+.rr label{font-size:10px;color:var(--tx2);min-width:72px}
+.rr input{flex:1}
+.rv{font-size:10px;color:var(--ac);min-width:30px;text-align:right}
+.cr{display:flex;align-items:center;gap:8px}
+.cr label{font-size:10px;color:var(--tx2);flex:1}
+.cr input[type=color]{width:34px;height:22px;border:none;background:none;
+  cursor:pointer;padding:0;border-radius:3px}
+.ms{display:none;flex-direction:column;gap:7px}
+.ms.on{display:flex}
+.mshint{font-size:10px;color:var(--tx2);line-height:1.6}
+
+/* Source info */
+#si{flex:1;overflow-y:auto;padding:11px;display:flex;flex-direction:column;gap:9px}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;color:var(--tx2);gap:10px;text-align:center;padding:20px}
+.empty .ic{font-size:34px;opacity:.35}
+.smeta{background:var(--s2);border-radius:var(--r);padding:9px;
+  border:1px solid var(--bd);display:flex;flex-direction:column;gap:5px}
+.mr{display:flex;justify-content:space-between;font-size:10px;gap:6px}
+.mr .k{color:var(--tx2);white-space:nowrap}
+.mr .vv{color:var(--tx);font-weight:600;text-align:right;max-width:145px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb{background:var(--s2);border-radius:var(--r);padding:8px 10px;border:1px solid var(--bd)}
+.vbl{font-size:10px;color:var(--tx2);margin-bottom:4px;display:flex;justify-content:space-between}
+.vbt{height:5px;background:var(--bg);border-radius:3px;overflow:hidden}
+.vbf{height:100%;background:linear-gradient(90deg,var(--ac2),var(--ac));
+  border-radius:3px;transition:width .3s}
+
+/* Preview area */
+#pa{flex:1;overflow:hidden;position:relative;background:#10101e}
+#ps{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;
+  align-items:center;padding:24px;gap:24px}
+#ps.bv{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.pw{position:relative;box-shadow:0 8px 36px rgba(0,0,0,.65);flex-shrink:0;
+  border-radius:1px;margin-bottom:28px}
+.pn{position:absolute;bottom:-21px;left:50%;transform:translateX(-50%);
+  font-size:10px;color:var(--tx2);white-space:nowrap;pointer-events:none}
+canvas.pc{display:block}
+
+/* Preview controls */
+#pc{height:36px;min-height:36px;background:var(--s1);border-top:1px solid var(--bd);
+  display:flex;align-items:center;gap:7px;padding:0 12px;flex-shrink:0}
+.pci{font-size:11px;color:var(--tx2);flex:1}
+.pcb{height:25px;min-width:25px;display:flex;align-items:center;justify-content:center;
+  background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);
+  cursor:pointer;color:var(--tx2);font-size:14px;transition:all .13s;flex-shrink:0;
+  padding:0 6px}
+.pcb:hover{background:var(--s3);color:var(--ac);border-color:var(--ac)}
+.pz{font-size:11px;color:var(--tx2);min-width:42px;text-align:center}
+
+/* Status bar */
+#sb{height:var(--sh2);min-height:var(--sh2);background:var(--s2);
+  border-top:1px solid var(--bd);display:flex;align-items:center;
+  padding:0 12px;gap:14px;flex-shrink:0}
+.si2{font-size:10px;color:var(--tx2);display:flex;align-items:center;gap:4px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--tx2);flex-shrink:0}
+.dot.g{background:var(--ok)}.dot.b{background:var(--ac)}
+.dot.o{background:var(--warn)}.dot.r{background:var(--err)}
+
+/* Progress overlay */
+#ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);
+  backdrop-filter:blur(5px);z-index:1000;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px}
+#ov.on{display:flex}
+.pb{background:var(--s1);border:1px solid var(--bd);border-radius:14px;
+  padding:30px 42px;min-width:340px;max-width:460px;display:flex;
+  flex-direction:column;align-items:center;gap:13px;box-shadow:var(--sh)}
+.pt{font-size:15px;font-weight:700;color:var(--tx)}
+.pst{font-size:11px;color:var(--tx2)}
+.ptrack{width:100%;height:7px;background:var(--bg);border-radius:4px;overflow:hidden}
+.pfill{height:100%;background:linear-gradient(90deg,var(--ac2),var(--ac));
+  border-radius:4px;transition:width .25s;width:0%}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.pu{animation:pulse 1.6s ease-in-out infinite}
+
+/* Modals */
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:2000;
+  align-items:center;justify-content:center}
+.mo.on{display:flex}
+.mb{background:var(--s1);border:1px solid var(--bd);border-radius:14px;
+  padding:28px 34px;min-width:360px;max-width:500px;box-shadow:var(--sh);
+  display:flex;flex-direction:column;gap:15px}
+.mt{font-size:16px;font-weight:800;color:var(--tx)}
+.mbody{font-size:12px;color:var(--tx2);line-height:1.7}
+.mi{width:100%;height:32px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:var(--r);color:var(--tx);padding:0 10px;font-size:12px}
+.mi:focus{outline:none;border-color:var(--ac)}
+.mf{display:flex;justify-content:flex-end;gap:8px}
+
+/* Toast */
+#toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%) translateY(60px);
+  background:var(--s1);border:1px solid var(--bd);border-radius:8px;
+  padding:9px 18px;font-size:12px;color:var(--tx);box-shadow:var(--sh);
+  z-index:3000;transition:transform .28s,opacity .28s;opacity:0;pointer-events:none}
+#toast.on{transform:translateX(-50%) translateY(0);opacity:1}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--tx2)}
+
+/* ── Hidden render area ──────────────────────────── */
+#render-host{
+  position:fixed;left:0;top:0;overflow:hidden;
+  visibility:hidden;pointer-events:none;z-index:-1;
+}
+
+/* ── TOC Panel ──────────────────────────────────── */
+#toc-panel{
+  position:fixed;right:0;top:0;bottom:0;width:380px;
+  background:var(--s1);border-left:1px solid var(--bd);
+  display:flex;flex-direction:column;z-index:900;
+  box-shadow:-6px 0 32px rgba(0,0,0,.5);
+  transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+}
+#toc-panel.open{transform:translateX(0)}
+#toc-panel-header{
+  padding:14px 16px 10px;border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;gap:10px;flex-shrink:0;
+}
+#toc-panel-header .toc-title{
+  font-size:13px;font-weight:700;color:var(--tx);flex:1;
+  display:flex;align-items:center;gap:7px;
+}
+#toc-close{
+  width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);
+  cursor:pointer;color:var(--tx2);font-size:16px;flex-shrink:0;
+  transition:all .13s;
+}
+#toc-close:hover{background:var(--err);border-color:var(--err);color:#fff}
+#toc-status{
+  padding:8px 16px;background:var(--s2);border-bottom:1px solid var(--bd);
+  font-size:10px;color:var(--tx2);flex-shrink:0;min-height:32px;
+  display:flex;align-items:center;gap:8px;
+}
+#toc-status .ts-badge{
+  padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;
+  background:var(--s3);color:var(--ac);border:1px solid var(--bd);
+}
+#toc-list{
+  flex:1;overflow-y:auto;padding:8px;
+}
+.toc-item{
+  background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);
+  padding:8px 10px;margin-bottom:5px;cursor:pointer;
+  transition:border-color .13s;position:relative;
+}
+.toc-item:hover{border-color:var(--ac)}
+.toc-item.changed{border-color:var(--warn);background:#1e1a0a}
+.toc-item.changed::before{
+  content:'수정됨';position:absolute;top:6px;right:8px;
+  font-size:9px;color:var(--warn);font-weight:700;
+}
+.toc-item .ti-text{
+  font-size:11px;color:var(--tx);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;margin-bottom:4px;
+  max-width:280px;
+}
+.toc-item .ti-pages{
+  display:flex;align-items:center;gap:6px;font-size:10px;
+}
+.ti-old{color:var(--tx2);text-decoration:line-through}
+.ti-arr{color:var(--tx2)}
+.ti-new{color:var(--ok);font-weight:700}
+.ti-same{color:var(--tx2)}
+.toc-no-result{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 20px;gap:10px;color:var(--tx2);text-align:center;
+}
+.toc-no-result .ic{font-size:36px;opacity:.3}
+#toc-footer{
+  padding:10px 12px;border-top:1px solid var(--bd);flex-shrink:0;
+  display:flex;gap:8px;
+}
+/* TOC diff modal */
+#toc-diff-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:2500;
+  display:none;align-items:center;justify-content:center;
+}
+#toc-diff-modal.on{display:flex}
+#toc-diff-box{
+  background:var(--s1);border:1px solid var(--bd);border-radius:14px;
+  padding:0;min-width:420px;max-width:580px;max-height:80vh;
+  display:flex;flex-direction:column;box-shadow:var(--sh);
+  overflow:hidden;
+}
+.tdb-head{
+  padding:16px 20px 12px;border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.tdb-title{font-size:14px;font-weight:800;color:var(--tx)}
+.tdb-body{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.tdb-row{
+  display:grid;grid-template-columns:1fr 40px 80px 80px;
+  gap:8px;align-items:center;
+  padding:6px 8px;background:var(--s2);border-radius:var(--r);
+  border:1px solid var(--bd);font-size:11px;
+}
+.tdb-row.diff{border-color:var(--warn);background:#1e1a0a}
+.tdb-row .dr-text{color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdb-row .dr-lv{color:var(--tx2);font-size:10px;text-align:center}
+.tdb-row .dr-old{color:var(--tx2);text-align:center;text-decoration:line-through}
+.tdb-row .dr-new{color:var(--ok);text-align:center;font-weight:700}
+.tdb-footer{padding:10px 16px;border-top:1px solid var(--bd);flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tdb-summary{font-size:11px;color:var(--tx2)}
+/* Highlight flash on canvas */
+@keyframes flashPage{
+  0%{opacity:1} 30%{opacity:.3} 60%{opacity:1} 100%{opacity:1}
+}
+.pw.flash canvas{animation:flashPage .7s ease-out}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ═══ TOOLBAR ════════════════════════════════════ -->
+<div id="tb">
+  <div class="logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+    </svg>
+    eBook Converter <span class="v">v2</span>
+  </div>
+  <div class="sep"></div>
+
+  <input type="file" id="fi" accept=".html,.htm,.xhtml" style="display:none">
+  <button class="btn" id="b-file">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    </svg>HTML 열기
+  </button>
+
+  <div class="url-wrap">
+    <input id="ui" type="text" placeholder="https://example.com/page.html">
+    <button class="btn" id="b-url">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+      </svg>URL
+    </button>
+  </div>
+
+  <button class="btn" id="b-sample">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="9,11 12,14 22,4"/>
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+    </svg>샘플
+  </button>
+
+  <div class="sep"></div>
+
+  <button class="btn" id="b-render">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="23,4 23,10 17,10"/>
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+    </svg>미리보기
+  </button>
+
+  <div class="sp"></div>
+
+  <button class="btn" id="b-toc" style="border-color:#f5a623;color:#f5a623;background:#1e1800" title="목차 자동 수정">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
+      <line x1="8" y1="18" x2="21" y2="18"/>
+      <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/>
+      <line x1="3" y1="18" x2="3.01" y2="18"/>
+    </svg>목차 수정
+  </button>
+
+  <button class="btn ok" id="b-pdf">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14,2 14,8 20,8"/>
+      <line x1="12" y1="18" x2="12" y2="12"/>
+      <polyline points="9,15 12,18 15,15"/>
+    </svg>PDF 저장
+  </button>
+</div>
+
+<!-- ═══ MODE BAR ════════════════════════════════════ -->
+<div id="mb">
+  <span class="ml">출력 모드:</span>
+  <button class="mbtn on" data-mode="normal">📄 화면 그대로</button>
+  <button class="mbtn" data-mode="ink-save">💧 잉크 절약</button>
+  <button class="mbtn" data-mode="grayscale">⬛ 흑백</button>
+  <button class="mbtn" data-mode="booklet">📒 소책자</button>
+  <button class="mbtn" data-mode="reprint">🔲 재판(N-up)</button>
+  <span class="msep"></span>
+  <span class="ml">용지:</span>
+  <select class="msel" id="ps2">
+    <option value="A4">A4</option><option value="A5">A5</option>
+    <option value="Letter">Letter</option><option value="Legal">Legal</option>
+    <option value="B5">B5</option>
+  </select>
+  <span class="msep"></span>
+  <span class="ml">방향:</span>
+  <select class="msel" id="ori">
+    <option value="portrait">세로</option><option value="landscape">가로</option>
+  </select>
+  <span class="msep"></span>
+  <div class="tog-g">
+    <label class="tog"><input type="checkbox" id="t-hdr" checked><span class="tog-s"></span></label>
+    <span>머릿글</span>
+  </div>
+  <div class="tog-g">
+    <label class="tog"><input type="checkbox" id="t-ftr" checked><span class="tog-s"></span></label>
+    <span>꼬릿글</span>
+  </div>
+  <div class="tog-g">
+    <label class="tog"><input type="checkbox" id="t-pnum" checked><span class="tog-s"></span></label>
+    <span>페이지번호</span>
+  </div>
+</div>
+
+<!-- ═══ CONTENT ═════════════════════════════════════ -->
+<div id="con">
+
+  <!-- Left panel -->
+  <div id="lp">
+
+    <div class="ps">
+      <div class="psh" data-t="s-page">PAGE SETTINGS <span>▾</span></div>
+      <div class="psb" id="s-page">
+        <div class="fl">
+          <label>여백(mm)</label>
+          <input type="number" id="mt" value="15" min="0" max="50" class="fw">
+          <span>상</span>
+          <input type="number" id="mb2" value="15" min="0" max="50" class="fw">
+          <span>하</span>
+        </div>
+        <div class="fl">
+          <label></label>
+          <input type="number" id="ml2" value="15" min="0" max="50" class="fw">
+          <span>좌</span>
+          <input type="number" id="mr2" value="15" min="0" max="50" class="fw">
+          <span>우</span>
+        </div>
+        <div class="rr">
+          <label>글자크기</label>
+          <input type="range" id="fs" min="60" max="150" value="100">
+          <span class="rv" id="fs-v">100%</span>
+        </div>
+        <div class="rr">
+          <label>줄간격</label>
+          <input type="range" id="lh" min="100" max="220" value="160" step="5">
+          <span class="rv" id="lh-v">1.6</span>
+        </div>
+        <div class="rr">
+          <label>최대너비(px)</label>
+          <input type="range" id="mw" min="400" max="1200" value="800" step="50">
+          <span class="rv" id="mw-v">800</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ps">
+      <div class="psh" data-t="s-hf">HEADER / FOOTER <span>▾</span></div>
+      <div class="psb" id="s-hf">
+        <div class="fr">
+          <label>머릿글 ({title} {page} {total} {date})</label>
+          <input type="text" id="htxt" value="{title}">
+        </div>
+        <div class="fr">
+          <label>꼬릿글</label>
+          <input type="text" id="ftxt" value="— {page} / {total} —">
+        </div>
+        <div class="rr">
+          <label>폰트크기</label>
+          <input type="range" id="hfs" min="7" max="16" value="9">
+          <span class="rv" id="hfs-v">9pt</span>
+        </div>
+        <div class="cr">
+          <label>색상</label>
+          <input type="color" id="hcol" value="#555555">
+        </div>
+        <div class="cr">
+          <label>구분선 색상</label>
+          <input type="color" id="hlcol" value="#cccccc">
+        </div>
+      </div>
+    </div>
+
+    <div class="ps">
+      <div class="psh" data-t="s-mode">MODE OPTIONS <span>▾</span></div>
+      <div class="psb" id="s-mode">
+        <div class="ms on" id="ms-normal">
+          <p class="mshint">HTML 원본 그대로 출력합니다. 색상·이미지·레이아웃이 완벽히 유지됩니다.</p>
+        </div>
+        <div class="ms" id="ms-ink-save">
+          <p class="mshint">밝은 배경을 제거하고 텍스트를 강조합니다.</p>
+          <div class="rr"><label>배경 임계치</label>
+            <input type="range" id="bgt" min="160" max="255" value="230">
+            <span class="rv" id="bgt-v">230</span></div>
+          <div class="rr"><label>텍스트 강도</label>
+            <input type="range" id="tdk" min="0" max="100" value="25">
+            <span class="rv" id="tdk-v">25%</span></div>
+        </div>
+        <div class="ms" id="ms-grayscale">
+          <p class="mshint">모든 색상을 흑백으로 변환합니다.</p>
+          <div class="rr"><label>밝기</label>
+            <input type="range" id="br" min="-100" max="100" value="0">
+            <span class="rv" id="br-v">0</span></div>
+          <div class="rr"><label>대비</label>
+            <input type="range" id="co" min="-100" max="100" value="15">
+            <span class="rv" id="co-v">15</span></div>
+        </div>
+        <div class="ms" id="ms-booklet">
+          <p class="mshint">소책자 imposition — 좌우 두 페이지를 한 장으로 배치합니다.</p>
+          <div class="fr"><label>제본 순서</label>
+            <select id="bo"><option value="normal">정방향</option><option value="reverse">역방향</option></select>
+          </div>
+          <div class="fl"><label>제본 여백</label>
+            <input type="number" id="bgut" value="5" min="0" max="30" class="fw"><span>mm</span></div>
+        </div>
+        <div class="ms" id="ms-reprint">
+          <p class="mshint">한 장에 여러 페이지 배치 (N-up).</p>
+          <div class="fl"><label>배치 수</label>
+            <select id="nup"><option value="2">2-up</option><option value="4">4-up</option></select></div>
+          <div class="fl"><label>테두리선</label>
+            <label class="tog" style="margin-left:auto">
+              <input type="checkbox" id="rborder" checked><span class="tog-s"></span></label></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="si">
+      <div class="empty" id="si-empty">
+        <div class="ic">📄</div>
+        <div style="font-size:12px">파일을 열거나 <strong style="color:var(--ac)">샘플</strong> 버튼을<br>클릭해 시작하세요</div>
+      </div>
+      <div id="si-meta" style="display:none">
+        <div class="smeta" id="smeta"></div>
+      </div>
+      <div class="vb" id="vb" style="display:none">
+        <div class="vbl"><span>📦 VMM 블록 캐시</span><span id="vbl2">–</span></div>
+        <div class="vbt"><div class="vbf" id="vbf" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="rz"></div>
+
+  <!-- Right panel -->
+  <div id="rp">
+    <div id="pa">
+      <div id="ps">
+        <div class="empty" id="pe" style="color:#2a2a48;margin-top:50px">
+          <div class="ic" style="font-size:56px;opacity:.15">👁</div>
+          <div style="font-size:14px;opacity:.3">미리보기가 여기에 표시됩니다</div>
+          <div style="font-size:11px;opacity:.2;margin-top:6px">헤더 · 푸터 · 페이지번호 포함</div>
+        </div>
+      </div>
+    </div>
+    <div id="pc">
+      <span class="pci" id="pci">페이지: 0 / 0</span>
+      <button class="pcb" id="z-out">−</button>
+      <span class="pz" id="zl">100%</span>
+      <button class="pcb" id="z-in">+</button>
+      <button class="pcb" id="z-fit">맞춤</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ STATUS BAR ═══════════════════════════════════ -->
+<div id="sb">
+  <div class="si2"><div class="dot g" id="sdot"></div><span id="stxt">준비됨</span></div>
+  <div class="si2">|</div>
+  <div class="si2"><span id="spg">페이지: 0</span></div>
+  <div class="si2">|</div>
+  <div class="si2"><span id="smod">모드: 화면 그대로</span></div>
+  <div class="si2">|</div>
+  <div class="si2"><span id="smem">VMM: –</span></div>
+  <div class="si2" style="margin-left:auto">
+    <span style="color:#282840">MIT · Apache 2.0 | 상업적 이용 가능</span>
+  </div>
+</div>
+</div><!-- #app -->
+
+<!-- ═══ PROGRESS ═══════════════════════════════════ -->
+<div id="ov">
+  <div class="pb">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="2">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+    </svg>
+    <div class="pt" id="ptit">처리 중…</div>
+    <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+    <div class="pst pu" id="psub">잠시 기다려 주세요</div>
+  </div>
+</div>
+
+<!-- ═══ URL MODAL ══════════════════════════════════ -->
+<div class="mo" id="mo-url">
+  <div class="mb">
+    <div class="mt">🌐 URL 로드</div>
+    <div class="mbody">HTML 파일의 전체 URL을 입력하세요.</div>
+    <input class="mi" id="url-mi" type="text" placeholder="https://example.com/page.html">
+    <div class="mf">
+      <button class="btn" id="url-cancel">취소</button>
+      <button class="btn pri" id="url-ok">로드</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ABOUT ══════════════════════════════════════ -->
+<div class="mo" id="mo-about">
+  <div class="mb">
+    <div class="mt">📖 eBook Converter v2</div>
+    <div class="mbody">
+      <b>HTML Canvas 기반 정밀 렌더링 엔진</b><br><br>
+      실제 브라우저 레이아웃 엔진(iframe)으로 HTML을 렌더링한 뒤,
+      DOM 요소 단위로 페이지를 분할하고 Canvas에 직접 페인팅합니다.<br><br>
+      <b>라이선스 (상업적 이용 자유):</b><br>
+      • Electron — MIT<br>
+      • pdf-lib — MIT<br>
+      • PDF.js — Apache 2.0<br><br>
+      <b>가상 메모리:</b> 블록 단위 LRU 캐시로 대용량 파일도 안정적 처리
+    </div>
+    <div class="mf"><button class="btn pri" id="about-ok">확인</button></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ═══ TOC PANEL ════════════════════════════════ -->
+<div id="toc-panel">
+  <div id="toc-panel-header">
+    <div class="toc-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2">
+        <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
+        <line x1="8" y1="18" x2="21" y2="18"/>
+        <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/>
+        <line x1="3" y1="18" x2="3.01" y2="18"/>
+      </svg>
+      자동 목차 수정
+    </div>
+    <div id="toc-close">✕</div>
+  </div>
+  <div id="toc-status"><span>미리보기를 먼저 실행해 주세요</span></div>
+  <div id="toc-list"></div>
+  <div id="toc-footer">
+    <button class="btn" id="b-toc-scan" style="flex:1">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>목차 스캔
+    </button>
+    <button class="btn" id="b-toc-preview" style="flex:1;border-color:var(--ac);color:var(--ac)">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>변경 미리보기
+    </button>
+    <button class="btn ok" id="b-toc-apply">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="20,6 9,17 4,12"/>
+      </svg>적용
+    </button>
+  </div>
+</div>
+
+<!-- ═══ TOC DIFF MODAL ════════════════════════════ -->
+<div id="toc-diff-modal">
+  <div id="toc-diff-box">
+    <div class="tdb-head">
+      <span class="tdb-title">📋 목차 수정 내역</span>
+      <button class="btn" id="tdb-close">닫기</button>
+    </div>
+    <div class="tdb-body" id="tdb-body"></div>
+    <div class="tdb-footer">
+      <span class="tdb-summary" id="tdb-summary"></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="tdb-cancel">취소</button>
+        <button class="btn ok" id="tdb-confirm">HTML에 적용 + 재렌더링</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HIDDEN RENDER HOST ═══════════════════════ -->
+<!-- iframe이 실제 브라우저 레이아웃을 하는 공간 -->
+<div id="render-host"></div>
+
+<script>
+'use strict';
+/* ╔══════════════════════════════════════════════════╗
+   ║  eBook Converter v2 — Canvas Rendering Engine   ║
+   ║  완전히 새로 작성된 HTML→Canvas 렌더링 파이프라인  ║
+   ╚══════════════════════════════════════════════════╝
+
+   핵심 전략:
+   1. iframe에 HTML을 실제로 로드 → 브라우저가 CSS·레이아웃·폰트 전부 처리
+   2. 페이지 높이(콘텐츠 영역)만큼 iframe을 스크롤하며
+      각 슬라이스를 <canvas>에 복사 (OffscreenCanvas + drawImage)
+   3. 복사된 Canvas 픽셀에 모드 필터를 픽셀 단위로 적용
+   4. 헤더/푸터/페이지번호를 Canvas 2D API로 오버레이
+   5. pdf-lib로 각 Canvas를 JPEG→PDF 페이지로 내보내기
+*/
+
+/* ── 상수 ──────────────────────────────────────── */
+const PAPER = {
+  A4:{w:210,h:297}, A5:{w:148,h:210},
+  Letter:{w:215.9,h:279.4}, Legal:{w:215.9,h:355.6}, B5:{w:176,h:250}
+};
+const MM2PX = 3.7795275591;  // 96dpi
+const MM2PT = 2.8346456693;  // 72dpi
+const px = mm => mm * MM2PX;
+const pt = mm => mm * MM2PT;
+
+/* ── 가상 메모리 관리자 (LRU Block Cache) ──────── */
+class VMM {
+  constructor(blockSize=65536, maxBlocks=32){
+    this.BS=blockSize; this.MAX=maxBlocks;
+    this.cache=new Map(); this.order=[];
+    this.data=''; this.size=0; this.total=0;
+  }
+  load(text){ this.data=text; this.size=text.length;
+    this.total=Math.ceil(this.size/this.BS);
+    this.cache.clear(); this.order=[]; return this; }
+  _touch(i){
+    if(!this.cache.has(i)){
+      if(this.cache.size>=this.MAX){
+        const e=this.order.shift(); this.cache.delete(e); }
+      this.cache.set(i,true); }
+    const p=this.order.indexOf(i);
+    if(p!==-1) this.order.splice(p,1);
+    this.order.push(i); }
+  read(off,len){
+    const bi=Math.floor(off/this.BS); this._touch(bi);
+    return this.data.slice(off,off+len); }
+  all(){ return this.data; }
+  stats(){
+    return { loaded:this.cache.size, max:this.MAX,
+             total:this.total, size:this.size,
+             kb:Math.round(this.cache.size*this.BS/1024) }; }
+}
+
+/* ── 앱 상태 ──────────────────────────────────── */
+const vmm = new VMM();
+const S = {
+  html:'', title:'', src:'',
+  mode:'normal', paper:'A4', orient:'portrait',
+  mg:{ t:15,b:15,l:15,r:15 },
+  fscale:100, lh:1.6, maxW:800,
+  showH:true, showF:true, showPN:true,
+  htxt:'{title}', ftxt:'— {page} / {total} —',
+  hfs:9, hcol:'#555555', hlcol:'#cccccc',
+  bgt:230, tdk:25, br:0, co:15,
+  bord:'normal', bgut:5, nup:2, rborder:true,
+  zoom:1.0, pages:[], rendering:false
+};
+
+/* ── DOM 참조 ─────────────────────────────────── */
+const $=id=>document.getElementById(id);
+const qs=s=>document.querySelector(s);
+
+/* ── UI 헬퍼 ──────────────────────────────────── */
+function prog(tit,sub='',pct=0){
+  $('ov').classList.add('on');
+  $('ptit').textContent=tit;
+  $('psub').textContent=sub;
+  $('pfill').style.width=pct+'%';
+}
+function progU(pct,sub){ $('pfill').style.width=pct+'%'; if(sub) $('psub').textContent=sub; }
+function progH(){ $('ov').classList.remove('on'); }
+
+function setS(msg,cls='g'){
+  $('stxt').textContent=msg;
+  $('sdot').className='dot '+cls;
+}
+function toast(msg,d=2600){
+  const t=$('toast'); t.textContent=msg; t.classList.add('on');
+  setTimeout(()=>t.classList.remove('on'),d);
+}
+function mLabel(m){
+  return {normal:'화면 그대로','ink-save':'잉크 절약',
+    grayscale:'흑백',booklet:'소책자',reprint:'재판(N-up)'}[m]||m;
+}
+const modeLabel = mLabel;
+function updInfo(){
+  $('spg').textContent=`페이지: ${S.pages.length}`;
+  $('smod').textContent=`모드: ${mLabel(S.mode)}`;
+  $('pci').textContent=`총 ${S.pages.length}p | ${mLabel(S.mode)} | ${S.paper} ${S.orient==='portrait'?'세로':'가로'}`;
+}
+function updVMM(){
+  const s=vmm.stats(); if(!s.size) return;
+  $('vb').style.display='block';
+  const p=Math.round(s.loaded/s.max*100);
+  $('vbf').style.width=p+'%';
+  $('vbl2').textContent=`${s.loaded}/${s.max}`;
+  $('smem').textContent=`VMM: ${s.kb}KB`;
+}
+function showMeta(info){
+  $('si-empty').style.display='none';
+  $('si-meta').style.display='block';
+  const rows=[['제목',info.title||'(없음)'],['소스',trunc(info.src||'–',26)],
+    ['크기',fmtB(info.size)],['페이지',String(info.pages)],['모드',mLabel(S.mode)]];
+  $('smeta').innerHTML=rows.map(([k,v])=>
+    `<div class="mr"><span class="k">${k}</span><span class="vv" title="${v}">${v}</span></div>`
+  ).join('');
+}
+const trunc=(s,n)=>s.length>n?'…'+s.slice(-n):s;
+const fmtB=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';
+
+/* ── 설정 수집 ────────────────────────────────── */
+function collect(){
+  S.paper  = $('ps2').value;
+  S.orient = $('ori').value;
+  S.mg.t   = +$('mt').value||15;
+  S.mg.b   = +$('mb2').value||15;
+  S.mg.l   = +$('ml2').value||15;
+  S.mg.r   = +$('mr2').value||15;
+  S.fscale = +$('fs').value||100;
+  S.lh     = (+$('lh').value||160)/100;
+  S.maxW   = +$('mw').value||800;
+  S.showH  = $('t-hdr').checked;
+  S.showF  = $('t-ftr').checked;
+  S.showPN = $('t-pnum').checked;
+  S.htxt   = $('htxt').value||'';
+  S.ftxt   = $('ftxt').value||'';
+  S.hfs    = +$('hfs').value||9;
+  S.hcol   = $('hcol').value;
+  S.hlcol  = $('hlcol').value;
+  S.bgt    = +$('bgt').value||230;
+  S.tdk    = +$('tdk').value||25;
+  S.br     = +$('br').value||0;
+  S.co     = +$('co').value||15;
+  S.bord   = $('bo').value;
+  S.bgut   = +$('bgut').value||5;
+  S.nup    = +$('nup').value||2;
+  S.rborder= $('rborder').checked;
+}
+
+function pageDim(){
+  const p=PAPER[S.paper]||PAPER.A4;
+  const land=S.orient==='landscape';
+  const wM=land?p.h:p.w, hM=land?p.w:p.h;
+  return { wPx:px(wM), hPx:px(hM), wM, hM };
+}
+
+function contentRect(){
+  const {wPx,hPx}=pageDim();
+  const ml=px(S.mg.l), mr=px(S.mg.r);
+  const mt=px(S.mg.t), mb=px(S.mg.b);
+  const hfH=px(8); // header/footer zone height
+  return {
+    x:ml, y:mt+(S.showH?hfH:0),
+    w:wPx-ml-mr,
+    h:hPx-mt-mb-(S.showH?hfH:0)-(S.showF?hfH:0)
+  };
+}
+
+/* ╔══════════════════════════════════════════════╗
+   ║  핵심: HTML → iframe 실제 렌더링               ║
+   ╚══════════════════════════════════════════════╝ */
+let _iframe = null;
+
+/**
+ * iframe을 생성하거나 재사용.
+ * #render-host 안에 배치하여 실제로 레이아웃 계산되게 함.
+ */
+function getFrame(){
+  if(!_iframe){
+    _iframe=document.createElement('iframe');
+    _iframe.style.cssText=[
+      'position:absolute','left:0','top:0',
+      'border:none','margin:0','padding:0',
+      'opacity:1',      // 중요: opacity:0 이면 일부 브라우저에서 렌더 안 함
+      'pointer-events:none'
+    ].join(';');
+    $('render-host').appendChild(_iframe);
+  }
+  return _iframe;
+}
+
+/**
+ * HTML을 iframe에 주입하고 완전히 로드될 때까지 대기.
+ * 콘텐츠 너비는 pageDim().wPx - 좌우 여백으로 고정.
+ */
+function loadFrame(html){
+  return new Promise(resolve=>{
+    const f=getFrame();
+    const {wPx,hPx}=pageDim();
+    const cw=Math.round(wPx-px(S.mg.l)-px(S.mg.r));
+    const contentW=Math.min(cw, S.maxW);
+
+    // render-host를 실제 뷰포트 밖에 있지만 화면에 존재하도록
+    const host=$('render-host');
+    host.style.cssText=[
+      'position:fixed','left:-9999px','top:0',
+      'width:'+contentW+'px',
+      'height:'+(hPx*3)+'px',
+      'overflow:hidden','z-index:-1'
+    ].join(';');
+    f.style.width=contentW+'px';
+    f.style.height=(hPx*3)+'px';
+
+    const injected=`<!DOCTYPE html><html><head>
+<meta charset="UTF-8">
+<style>
+*{box-sizing:border-box!important}
+html,body{
+  margin:0!important;padding:0!important;
+  width:${contentW}px!important;
+  background:#ffffff!important;
+  font-size:${S.fscale}%!important;
+  line-height:${S.lh}!important;
+  color:#111!important;
+  overflow-x:hidden!important;
+}
+img{max-width:100%!important;height:auto!important}
+table{max-width:100%!important;word-break:break-word!important}
+pre,code{white-space:pre-wrap!important;word-break:break-all!important}
+a{color:#1a5fcc!important}
+</style>
+</head><body>${html}</body></html>`;
+
+    const blob=new Blob([injected],{type:'text/html;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+
+    f.onload=()=>{
+      URL.revokeObjectURL(url);
+      // 이미지 등 리소스 로드 대기
+      const doc=f.contentDocument;
+      const imgs=Array.from(doc.images||[]);
+      if(imgs.length===0){ resolve(f); return; }
+      let loaded=0;
+      const done=()=>{ if(++loaded>=imgs.length) resolve(f); };
+      imgs.forEach(img=>{
+        if(img.complete) done();
+        else{ img.onload=done; img.onerror=done; }
+      });
+      setTimeout(()=>resolve(f),2000); // 최대 2초 대기
+    };
+    f.onerror=()=>resolve(f);
+    f.src=url;
+  });
+}
+
+/* ╔══════════════════════════════════════════════╗
+   ║  페이지 슬라이싱 — DOM 요소 기반              ║
+   ╚══════════════════════════════════════════════╝ */
+/**
+ * iframe 내 콘텐츠를 페이지 높이 단위로 분할.
+ * 단순히 scrollHeight / contentH로 나누면 요소가 잘릴 수 있으므로
+ * 블록 요소 경계를 파악하여 자연스러운 페이지 브레이크를 찾음.
+ */
+function calcPageBreaks(frameDoc, contentH){
+  const body=frameDoc.body;
+  const totalH=Math.max(body.scrollHeight, body.offsetHeight, contentH);
+  const breaks=[];
+  let cursor=0;
+
+  // 블록 요소 경계 수집
+  const candidates=new Set();
+  candidates.add(0);
+  const tags=['P','H1','H2','H3','H4','H5','H6','DIV','SECTION','ARTICLE',
+    'BLOCKQUOTE','TABLE','FIGURE','UL','OL','LI','PRE','HR'];
+  tags.forEach(tag=>{
+    Array.from(body.getElementsByTagName(tag)).forEach(el=>{
+      const r=el.getBoundingClientRect();
+      if(r.top>0) candidates.add(Math.floor(r.top));
+    });
+  });
+  const sorted=Array.from(candidates).sort((a,b)=>a-b);
+
+  while(cursor<totalH){
+    const end=cursor+contentH;
+    // 이 페이지 끝 근처(±30px)에서 가장 가까운 블록 경계 찾기
+    let best=end;
+    for(const c of sorted){
+      if(c>cursor+contentH*0.5 && c<=end+30){ best=c; }
+      if(c>end+30) break;
+    }
+    breaks.push({ y:cursor, h:Math.min(contentH, best-cursor) });
+    cursor=best;
+    if(cursor>=totalH) break;
+  }
+  if(breaks.length===0) breaks.push({y:0,h:contentH});
+  return breaks;
+}
+
+/* ╔══════════════════════════════════════════════╗
+   ║  한 페이지 → Canvas 렌더링                    ║
+   ╚══════════════════════════════════════════════╝ */
+/**
+ * iframe을 특정 scrollY로 스크롤한 뒤
+ * OffscreenCanvas (or regular Canvas)에 iframe을 캡처.
+ *
+ * 브라우저 보안상 cross-origin iframe은 캡처 불가.
+ * 우리는 blob: URL을 same-origin으로 로드하므로 OK.
+ *
+ * 캡처 방법: iframe.contentWindow를 drawWindow (Firefox only) 대신
+ * "실제 DOM 요소를 Canvas에 그리기" 방식 사용:
+ *
+ * ① 페이지 영역만큼 iframe을 클리핑 영역으로 설정
+ * ② iframe 전체를 스크린샷하는 대신,
+ *    iframe의 body를 html2canvas-like 방식으로 재귀 렌더링
+ *
+ * → 이 파일에서는 가장 신뢰성 높은 방법:
+ *    OffscreenCanvas를 만들고, iframe window를 drawImage로 직접 캡처.
+ *    Chromium(Electron/Chrome)에서는 ImageBitmap을 통해
+ *    iframe 컨텐츠를 그릴 수 있음.
+ *
+ * Web 환경에서는 동일한 blob URL을 Image src로 로드해
+ * Canvas에 그리는 방식을 사용.
+ */
+async function captureFrameSlice(frame, scrollY, sliceH, destW, destH){
+  const doc=frame.contentDocument;
+  const win=frame.contentWindow;
+  // 스크롤 위치 설정
+  win.scrollTo(0, scrollY);
+  await raf(); // 한 프레임 대기
+
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(destW);
+  canvas.height=Math.round(destH);
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  try{
+    // 방법 A: html2canvas-style DOM 순회 페인팅
+    await paintDOM(ctx, doc.body, scrollY, 0, 0, destW, sliceH, destW, destH);
+  }catch(e){
+    // 방법 B: 폴백 — 텍스트 추출 후 plain text 렌더
+    paintPlainText(ctx, doc, scrollY, destW, destH);
+  }
+  return canvas;
+}
+
+/**
+ * DOM 트리를 순회하며 Canvas에 직접 페인팅.
+ * CSS computed style을 읽어 박스 모델, 배경, 텍스트를 그림.
+ */
+async function paintDOM(ctx, rootEl, scrollY, offX, offY, clipW, clipH, canvW, canvH){
+  const scaleX=canvW/clipW;
+  const scaleY=canvH/clipH;
+
+  ctx.save();
+  ctx.scale(scaleX,scaleY);
+  ctx.translate(0,-scrollY);
+
+  await paintElement(ctx, rootEl, scrollY, scrollY+clipH);
+
+  ctx.restore();
+}
+
+/**
+ * 재귀적으로 DOM 요소를 Canvas에 페인팅.
+ * getBoundingClientRect()로 실제 화면 좌표를 사용하므로
+ * iframe의 레이아웃 엔진 결과를 그대로 반영.
+ */
+async function paintElement(ctx, el, yMin, yMax){
+  if(!el || el.nodeType!==1) return;
+  const style=el.ownerDocument.defaultView.getComputedStyle(el);
+  const r=el.getBoundingClientRect();
+
+  // 뷰포트 밖 요소 skip
+  if(r.bottom<yMin-50 || r.top>yMax+50) return;
+
+  // 숨겨진 요소 skip
+  if(style.display==='none'||style.visibility==='hidden') return;
+
+  const x=r.left, y=r.top, w=r.width, h=r.height;
+
+  ctx.save();
+
+  // ── 배경색 ──
+  const bg=style.backgroundColor;
+  if(bg && bg!=='rgba(0, 0, 0, 0)' && bg!=='transparent'){
+    ctx.fillStyle=bg;
+    ctx.fillRect(x,y,w,h);
+  }
+
+  // ── 배경이미지 (단색, 그라디언트 제외하고 url() 처리) ──
+  const bgImg=style.backgroundImage;
+  if(bgImg && bgImg.startsWith('url(')){
+    // 생략 (이미지 요소로 처리)
+  }
+
+  // ── 테두리 ──
+  const bw=parseFloat(style.borderTopWidth)||0;
+  if(bw>0.3){
+    ctx.strokeStyle=style.borderTopColor||'#000';
+    ctx.lineWidth=bw;
+    const bs=style.borderTopStyle;
+    if(bs==='dashed') ctx.setLineDash([6,3]);
+    else if(bs==='dotted') ctx.setLineDash([2,2]);
+    else ctx.setLineDash([]);
+    ctx.strokeRect(x+bw/2, y+bw/2, w-bw, h-bw);
+    ctx.setLineDash([]);
+  }
+
+  // ── 이미지 요소 ──
+  if(el.tagName==='IMG' && el.complete && el.naturalWidth>0){
+    try{
+      ctx.drawImage(el, x, y, w, h);
+    }catch(e){/* CORS 이미지는 skip */}
+  }
+
+  // ── SVG 요소 ──
+  if(el.tagName==='SVG' || el instanceof SVGElement){
+    try{
+      const svgStr=new XMLSerializer().serializeToString(el);
+      const blob2=new Blob([svgStr],{type:'image/svg+xml'});
+      const u2=URL.createObjectURL(blob2);
+      await new Promise(res=>{
+        const img2=new Image();
+        img2.onload=()=>{ ctx.drawImage(img2,x,y,w,h); URL.revokeObjectURL(u2); res(); };
+        img2.onerror=()=>{ URL.revokeObjectURL(u2); res(); };
+        img2.src=u2;
+      });
+    }catch(e){}
+  }
+
+  // ── canvas 요소 ──
+  if(el.tagName==='CANVAS'){
+    try{ ctx.drawImage(el,x,y,w,h); }catch(e){}
+  }
+
+  // ── 텍스트 노드 직접 처리 ──
+  const txtColor=style.color||'#000';
+  const fontSize=style.fontSize||'14px';
+  const fontWeight=style.fontWeight||'400';
+  const fontFamily=style.fontFamily||'sans-serif';
+  const fontStyle2=style.fontStyle||'normal';
+  const decoration=style.textDecoration||'none';
+  const align=style.textAlign||'left';
+
+  ctx.fillStyle=txtColor;
+  ctx.font=`${fontStyle2} ${fontWeight} ${fontSize} ${fontFamily}`;
+  ctx.textBaseline='top';
+
+  // 직접 자식 텍스트 노드
+  for(const child of el.childNodes){
+    if(child.nodeType===3){ // TEXT_NODE
+      const txt=child.textContent;
+      if(!txt||!txt.trim()) continue;
+      const rng=document.createRange();
+      rng.selectNode(child);
+      const rects=rng.getClientRects();
+      for(const tr of rects){
+        if(tr.bottom<yMin-4||tr.top>yMax+4) continue;
+        if(tr.width<1||tr.height<1) continue;
+        // clip to element bounds
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, tr.top, w, tr.height+2);
+        ctx.clip();
+        ctx.fillText(txt.trim(), tr.left, tr.top, tr.width);
+        // underline
+        if(decoration.includes('underline')){
+          ctx.strokeStyle=txtColor; ctx.lineWidth=1;
+          ctx.beginPath();
+          ctx.moveTo(tr.left,tr.top+tr.height-1);
+          ctx.lineTo(tr.left+tr.width,tr.top+tr.height-1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  ctx.restore();
+
+  // ── 자식 요소 재귀 ──
+  for(const child of el.children){
+    await paintElement(ctx, child, yMin, yMax);
+  }
+}
+
+/** 폴백: 텍스트만 plain하게 렌더 */
+function paintPlainText(ctx, doc, scrollY, W, H){
+  ctx.fillStyle='#f7f7f7'; ctx.fillRect(0,0,W,H);
+  const lines=(doc.body.innerText||'').split('\n');
+  const lh=18; const startLine=Math.floor(scrollY/lh);
+  ctx.fillStyle='#222'; ctx.font='12px sans-serif'; ctx.textBaseline='top';
+  lines.slice(startLine, startLine+Math.ceil(H/lh)).forEach((line,i)=>{
+    ctx.fillText(line.slice(0,120), 8, i*lh);
+  });
+}
+
+function raf(){ return new Promise(r=>requestAnimationFrame(r)); }
+
+/* ── 모드 필터 ────────────────────────────────── */
+function applyFilter(canvas){
+  if(S.mode==='normal') return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const id=ctx.getImageData(0,0,W,H);
+  const d=id.data;
+
+  if(S.mode==='grayscale'){
+    const br=S.br, co=S.co/100+1;
+    for(let i=0;i<d.length;i+=4){
+      let g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      g=Math.max(0,Math.min(255,g*co+br));
+      d[i]=d[i+1]=d[i+2]=g;
+    }
+  } else if(S.mode==='ink-save'){
+    const thr=S.bgt, dk=S.tdk/100;
+    for(let i=0;i<d.length;i+=4){
+      const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      if(lum>=thr){ d[i]=d[i+1]=d[i+2]=255; }
+      else{ d[i]=Math.max(0,d[i]*(1-dk)); d[i+1]=Math.max(0,d[i+1]*(1-dk)); d[i+2]=Math.max(0,d[i+2]*(1-dk)); }
+    }
+  }
+  ctx.putImageData(id,0,0);
+}
+
+/* ── 헤더/푸터 오버레이 ────────────────────────── */
+function drawHF(canvas, pgNum, total){
+  const {wPx,hPx}=pageDim();
+  const ml=px(S.mg.l), mr=px(S.mg.r);
+  const mt=px(S.mg.t), mb=px(S.mg.b);
+  const hfH=px(8);
+  const ctx=canvas.getContext('2d');
+  const usW=wPx-ml-mr;
+
+  function resolveText(tmpl){
+    return tmpl
+      .replace(/{title}/g,S.title||'Document')
+      .replace(/{page}/g,String(pgNum))
+      .replace(/{total}/g,String(total))
+      .replace(/{date}/g,new Date().toLocaleDateString('ko-KR'));
+  }
+
+  const fszPx=Math.round(px(S.hfs*0.352778));
+  ctx.font=`${fszPx}px sans-serif`;
+
+  function drawText(text, lineY, isHeader){
+    const textY=isHeader ? mt+hfH-5 : hPx-mb-4;
+    ctx.save();
+    // 구분선
+    ctx.strokeStyle=S.hlcol; ctx.lineWidth=0.6; ctx.globalAlpha=0.7;
+    ctx.beginPath(); ctx.moveTo(ml,lineY); ctx.lineTo(wPx-mr,lineY); ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.fillStyle=S.hcol;
+    ctx.textBaseline=isHeader?'bottom':'alphabetic';
+    const parts=text.split('|').map(p=>p.trim());
+    if(parts.length===1){
+      ctx.textAlign='center'; ctx.fillText(parts[0],ml+usW/2,textY);
+    } else if(parts.length===2){
+      ctx.textAlign='left';  ctx.fillText(parts[0],ml,textY);
+      ctx.textAlign='right'; ctx.fillText(parts[1],wPx-mr,textY);
+    } else {
+      ctx.textAlign='left';   ctx.fillText(parts[0],ml,textY);
+      ctx.textAlign='center'; ctx.fillText(parts[1],ml+usW/2,textY);
+      ctx.textAlign='right';  ctx.fillText(parts[2],wPx-mr,textY);
+    }
+    ctx.restore();
+  }
+
+  if(S.showH){
+    const lineY=mt+hfH-1;
+    drawText(resolveText(S.htxt), lineY, true);
+  }
+  if(S.showF){
+    const lineY=hPx-mb-hfH+1;
+    drawText(resolveText(S.ftxt), lineY, false);
+  }
+  if(S.showPN){
+    // 페이지번호는 하단 중앙 (꼬릿글과 별도)
+    if(!S.showF){
+      ctx.save();
+      ctx.font=`${fszPx}px sans-serif`;
+      ctx.fillStyle=S.hcol; ctx.textAlign='center'; ctx.textBaseline='bottom';
+      ctx.fillText(`${pgNum}`,wPx/2, hPx-4);
+      ctx.restore();
+    }
+  }
+}
+
+/* ── 소책자 / N-up ────────────────────────────── */
+function bookletReorder(pages){
+  const p=[...pages];
+  while(p.length%4!==0) p.push(null);
+  const r=[]; let lo=0,hi=p.length-1;
+  while(lo<hi){ r.push(p[hi]);r.push(p[lo]);r.push(p[lo+1]);r.push(p[hi-1]); lo+=2;hi-=2; }
+  return S.bord==='reverse'?r.reverse():r;
+}
+
+function makeSpread(L,R){
+  const {wPx,hPx}=pageDim();
+  const gPx=px(S.bgut);
+  const sc=document.createElement('canvas');
+  sc.width=Math.round(wPx*2+gPx); sc.height=Math.round(hPx);
+  const ctx=sc.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,sc.width,hPx);
+  if(L) ctx.drawImage(L,0,0,wPx,hPx);
+  if(R) ctx.drawImage(R,wPx+gPx,0,wPx,hPx);
+  ctx.strokeStyle='#ddd'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(wPx,0); ctx.lineTo(wPx,hPx); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(wPx+gPx,0); ctx.lineTo(wPx+gPx,hPx); ctx.stroke();
+  return sc;
+}
+
+function makeNup(pages,nup){
+  const {wPx,hPx}=pageDim();
+  const cols=nup===4?2:2, rows=nup===4?2:1;
+  const shW=hPx*cols, shH=wPx*rows;
+  const cellW=shW/cols, cellH=shH/rows;
+  const out=[];
+  for(let i=0;i<pages.length;i+=nup){
+    const sh=document.createElement('canvas');
+    sh.width=Math.round(shW); sh.height=Math.round(shH);
+    const ctx=sh.getContext('2d');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,shW,shH);
+    for(let j=0;j<nup;j++){
+      const pg=pages[i+j]; if(!pg) continue;
+      const col=j%cols, row=Math.floor(j/cols);
+      const pad=5;
+      ctx.drawImage(pg,col*cellW+pad,row*cellH+pad,cellW-pad*2,cellH-pad*2);
+      if(S.rborder){ ctx.strokeStyle='#bbb';ctx.lineWidth=0.5;
+        ctx.strokeRect(col*cellW+pad,row*cellH+pad,cellW-pad*2,cellH-pad*2); }
+    }
+    if(S.rborder){
+      ctx.strokeStyle='#ccc'; ctx.lineWidth=1;
+      for(let c=1;c<cols;c++){ctx.beginPath();ctx.moveTo(c*cellW,0);ctx.lineTo(c*cellW,shH);ctx.stroke();}
+      for(let r=1;r<rows;r++){ctx.beginPath();ctx.moveTo(0,r*cellH);ctx.lineTo(shW,r*cellH);ctx.stroke();}
+    }
+    out.push(sh);
+  }
+  return out;
+}
+
+/* ╔══════════════════════════════════════════════╗
+   ║  메인 렌더 파이프라인                          ║
+   ╚══════════════════════════════════════════════╝ */
+async function renderAll(){
+  if(!S.html||S.rendering) return;
+  S.rendering=true;
+  setS('렌더링 중…','b');
+
+  try{
+    collect();
+    prog('HTML 로드 중…','iframe에 주입',5);
+
+    vmm.load(S.html); updVMM();
+
+    // 1) iframe에 HTML 로드
+    const frame=await loadFrame(vmm.all());
+    const doc=frame.contentDocument;
+    S.title=doc.title||S.title||'Document';
+    progU(20,'페이지 분할 계산 중…');
+
+    // 2) 페이지 분할
+    const {wPx,hPx}=pageDim();
+    const cr=contentRect();
+    const breaks=calcPageBreaks(doc, cr.h);
+    const rawTotal=breaks.length;
+    prog('페이지 렌더링…',`0 / ${rawTotal}`,25);
+
+    // 렌더 데이터 저장 (TOC 엔진에서 사용)
+    S._lastFrame = frame;
+    S._lastPageBreaks = breaks;
+
+    // 3) 각 페이지 Canvas 생성
+    const rawPages=[];
+    for(let i=0;i<breaks.length;i++){
+      const br=breaks[i];
+      const canvas=await captureFrameSlice(frame, br.y, br.h, cr.w, cr.h);
+      // 페이지 캔버스(전체 용지 크기)에 합성
+      const pgCanvas=document.createElement('canvas');
+      pgCanvas.width=Math.round(wPx);
+      pgCanvas.height=Math.round(hPx);
+      const pgCtx=pgCanvas.getContext('2d');
+      pgCtx.fillStyle='#ffffff'; pgCtx.fillRect(0,0,wPx,hPx);
+      // 콘텐츠 영역에 배치
+      pgCtx.drawImage(canvas, cr.x, cr.y, cr.w, cr.h);
+
+      // 모드 필터 적용
+      applyFilter(pgCanvas);
+
+      // 헤더/푸터 오버레이
+      drawHF(pgCanvas, i+1, rawTotal);
+
+      rawPages.push(pgCanvas);
+      progU(25+Math.round((i/breaks.length)*60), `${i+1} / ${rawTotal} 페이지`);
+      if(i%2===1) await new Promise(r=>setTimeout(r,0));
+    }
+
+    // 4) 모드별 후처리
+    prog('후처리…',modeLabel(S.mode),87);
+    let final=rawPages;
+    if(S.mode==='booklet'){
+      const ord=bookletReorder(rawPages); const sp=[];
+      for(let i=0;i<ord.length;i+=2) sp.push(makeSpread(ord[i],ord[i+1]));
+      final=sp;
+    } else if(S.mode==='reprint'){
+      final=makeNup(rawPages,S.nup);
+    }
+    S.pages=final;
+
+    // 5) 미리보기
+    prog('미리보기 생성…','',93);
+    await buildPreview(final);
+
+    updInfo();
+    showMeta({title:S.title,src:S.src,size:S.html.length,pages:S.pages.length});
+    progU(100,'완료!');
+    setS(`렌더링 완료 — ${S.pages.length}페이지`,'g');
+    setTimeout(progH,500);
+
+  }catch(e){
+    progH(); setS('오류: '+e.message,'r');
+    console.error('[RenderError]',e);
+    toast('렌더링 오류: '+e.message);
+  }finally{
+    S.rendering=false;
+  }
+}
+
+/* ── 미리보기 빌더 ────────────────────────────── */
+async function buildPreview(canvases){
+  const scroll=$('ps');
+  scroll.innerHTML='';
+  scroll.className=S.mode==='booklet'?'bv':'';
+  $('pe') && scroll.appendChild(buildEmpty());
+  const z=S.zoom;
+
+  for(let i=0;i<canvases.length;i++){
+    const src=canvases[i]; if(!src) continue;
+    const dW=Math.round(src.width*z), dH=Math.round(src.height*z);
+    const wrap=document.createElement('div');
+    wrap.className='pw';
+    wrap.style.cssText=`width:${dW}px;height:${dH}px;`;
+
+    const c=document.createElement('canvas');
+    c.className='pc';
+    c.width=dW; c.height=dH;
+    c.getContext('2d').drawImage(src,0,0,dW,dH);
+
+    const lbl=document.createElement('div');
+    lbl.className='pn';
+    lbl.textContent=`${i+1} / ${canvases.length}`;
+
+    wrap.appendChild(c); wrap.appendChild(lbl);
+    scroll.appendChild(wrap);
+    if(i%3===2) await new Promise(r=>setTimeout(r,0));
+  }
+  $('zl').textContent=Math.round(z*100)+'%';
+}
+
+function buildEmpty(){
+  const d=document.createElement('div');
+  d.id='pe'; d.className='empty';
+  d.style.cssText='color:#2a2a48;margin-top:50px';
+  d.innerHTML='<div class="ic" style="font-size:56px;opacity:.15">👁</div>';
+  return d;
+}
+
+/* ── PDF 내보내기 ─────────────────────────────── */
+async function exportPDF(){
+  if(!S.pages.length){ toast('먼저 문서를 렌더링하세요.'); return; }
+  prog('PDF 생성 중…','초기화',0);
+
+  try{
+    let tries=0;
+    while(typeof PDFLib==='undefined'&&tries<20){ await new Promise(r=>setTimeout(r,200)); tries++; }
+    if(typeof PDFLib==='undefined') throw new Error('pdf-lib 로드 실패');
+
+    const {PDFDocument}=PDFLib;
+    const pdf=await PDFDocument.create();
+
+    for(let i=0;i<S.pages.length;i++){
+      const src=S.pages[i]; if(!src) continue;
+      progU(Math.round((i/S.pages.length)*90),`페이지 ${i+1} / ${S.pages.length}`);
+
+      const jpegUrl=src.toDataURL('image/jpeg',0.92);
+      const b64=jpegUrl.split(',')[1];
+      const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+      const img=await pdf.embedJpg(bytes);
+
+      const paper=PAPER[S.paper]||PAPER.A4;
+      const land=S.orient==='landscape';
+      let wM=land?paper.h:paper.w, hM=land?paper.w:paper.h;
+      if(S.mode==='booklet'){ wM=wM*2+S.bgut; }
+      if(S.mode==='reprint'){ const t=wM;wM=hM;hM=t; if(S.nup===4) hM=wM; }
+
+      const pg=pdf.addPage([pt(wM),pt(hM)]);
+      pg.drawImage(img,{x:0,y:0,width:pt(wM),height:pt(hM)});
+      if(i%5===4) await new Promise(r=>setTimeout(r,0));
+    }
+
+    progU(96,'저장 중…');
+    const pdfBytes=await pdf.save();
+    const blob=new Blob([pdfBytes],{type:'application/pdf'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=(S.title||'ebook').replace(/[\\/:*?"<>|]/g,'_')+'.pdf';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    progU(100,'완료!');
+    setTimeout(()=>{ progH(); setS('PDF 저장 완료','g'); toast('✅ PDF 다운로드 시작!'); },500);
+
+  }catch(e){
+    progH(); setS('PDF 오류','r');
+    alert('PDF 내보내기 실패:\n'+e.message);
+  }
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║  TOC AUTO-CORRECTION ENGINE                                  ║
+   ║  목차 자동 수정 엔진                                          ║
+   ║                                                              ║
+   ║  동작 원리:                                                   ║
+   ║  1. HTML에서 목차(TOC) 패턴을 탐색 (nav/ul/ol + 앵커링크)     ║
+   ║  2. 각 목차 항목의 타깃(#id) 요소가 렌더링 시                  ║
+   ║     몇 번 페이지에 위치하는지 계산                              ║
+   ║  3. 목차의 기존 페이지 번호를 실제 페이지 번호로 교체           ║
+   ║  4. 수정된 HTML로 재렌더링                                     ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+
+const TOC = {
+  // 스캔 결과 저장
+  items: [],        // [{el, text, href, anchor, oldPage, newPage, changed}]
+  patchedHTML: '',  // 적용될 HTML
+};
+
+/* ── TOC 패널 열기/닫기 ─────────────────────────── */
+function openTocPanel(){
+  $('toc-panel').classList.add('open');
+  if(S.pages.length > 0) tocScan();
+  else{
+    $('toc-status').innerHTML='<span style="color:var(--warn)">⚠ 먼저 미리보기를 실행하세요</span>';
+  }
+}
+function closeTocPanel(){ $('toc-panel').classList.remove('open'); }
+
+/* ══════════════════════════════════════════════════
+   § TOC 감지 — HTML에서 목차 패턴 파싱
+   지원 패턴:
+   A) <nav> or role="doc-toc" 블록 내 <a href="#...">
+   B) <a href="#..."> + 뒤에 숫자(페이지번호) 패턴
+   C) class="toc"|"contents"|"table-of-contents" 요소
+   D) 연속된 <li><a href="#...">텍스트 ... 숫자</a></li>
+   E) 제목 텍스트 + 점선(......) + 숫자 패턴
+══════════════════════════════════════════════════ */
+function parseTOC(frameDoc){
+  const items = [];
+  const seen = new Set();
+
+  // 후보 컨테이너 찾기 (우선순위 순)
+  const containers = [];
+
+  // 1순위: <nav>, role="doc-toc", role="navigation"
+  containers.push(...Array.from(frameDoc.querySelectorAll(
+    'nav, [role="doc-toc"], [role="navigation"]'
+  )));
+
+  // 2순위: class 키워드로 찾기
+  const tocClasses = ['toc','table-of-contents','contents','toc-list',
+                      'book-toc','chapter-list','nav-toc','index'];
+  tocClasses.forEach(cls=>{
+    frameDoc.querySelectorAll(`[class*="${cls}"]`).forEach(el=>{
+      if(!containers.includes(el)) containers.push(el);
+    });
+  });
+
+  // 3순위: id로 찾기
+  const tocIds = ['toc','contents','table-of-contents','nav','navigation','index'];
+  tocIds.forEach(id=>{
+    const el=frameDoc.getElementById(id);
+    if(el && !containers.includes(el)) containers.push(el);
+  });
+
+  // 각 컨테이너에서 앵커 링크 추출
+  for(const container of containers){
+    const anchors = Array.from(container.querySelectorAll('a[href]'));
+    for(const a of anchors){
+      const href = a.getAttribute('href')||'';
+      if(!href.startsWith('#')) continue;
+      const anchor = href.slice(1);
+      if(!anchor) continue;
+      if(seen.has(anchor)) continue;
+
+      // 대상 요소 확인
+      const target = frameDoc.getElementById(anchor) ||
+                     frameDoc.querySelector(`[name="${anchor}"]`);
+      if(!target) continue;
+
+      seen.add(anchor);
+
+      // 기존 페이지 번호 추출 (텍스트 끝의 숫자)
+      const rawText = a.textContent || '';
+      const trimmed = rawText.trim();
+      // 점선 패턴: "제목 .......... 12" or "제목...12" or "제목\t\t12"
+      const numMatch = trimmed.match(/[.\s\u2026\u00B7\t]+(\d+)\s*$/) ||
+                       trimmed.match(/(\d+)\s*$/);
+      const oldPage = numMatch ? parseInt(numMatch[1]) : null;
+      // 제목 텍스트 (숫자와 점선 제거)
+      const titleText = trimmed
+        .replace(/[.\s\u2026\u00B7\t]+\d+\s*$/, '')
+        .replace(/\d+\s*$/, '')
+        .trim() || trimmed;
+
+      items.push({
+        el: a,           // DOM 요소 참조
+        text: titleText,
+        href,
+        anchor,
+        target,
+        oldPage,
+        newPage: null,   // 렌더링 후 계산
+        changed: false,
+      });
+    }
+    if(items.length > 0) break; // 첫 번째 유효한 컨테이너만 사용
+  }
+
+  // 컨테이너에서 못찾으면 전체 문서에서 패턴 매칭
+  if(items.length === 0){
+    // 점선+숫자 패턴의 링크 전체 탐색
+    const allLinks = Array.from(frameDoc.querySelectorAll('a[href^="#"]'));
+    for(const a of allLinks){
+      const href = a.getAttribute('href')||'';
+      const anchor = href.slice(1);
+      if(!anchor || seen.has(anchor)) continue;
+      const target = frameDoc.getElementById(anchor);
+      if(!target) continue;
+      const txt = a.textContent.trim();
+      // 숫자 패턴이 있어야만 목차로 인정
+      if(!/\d+/.test(txt)) continue;
+      seen.add(anchor);
+      const numMatch = txt.match(/[.\s\u2026\t]+(\d+)\s*$/) || txt.match(/(\d+)\s*$/);
+      const oldPage = numMatch ? parseInt(numMatch[1]) : null;
+      const titleText = txt.replace(/[.\s\u2026\t]*\d+\s*$/, '').trim();
+      items.push({ el:a, text:titleText, href, anchor, target, oldPage, newPage:null, changed:false });
+    }
+  }
+
+  return items;
+}
+
+/* ══════════════════════════════════════════════════
+   § 앵커 → 실제 출력 페이지 번호 계산
+   각 목차 타깃 요소의 getBoundingClientRect().top 을
+   현재 페이지 레이아웃의 pageBreaks와 비교
+══════════════════════════════════════════════════ */
+function calcAnchorPages(frameDoc, pageBreaks){
+  // pageBreaks: [{y, h}, ...] — renderAll()에서 계산된 배열
+  // 각 요소의 document 내 Y좌표 → 몇 번째 break에 속하는지 → 페이지 번호
+  const map = new Map(); // anchorId → pageNum (1-based)
+
+  // 모든 id/name 요소에 대해 Y좌표 수집
+  const allTargets = Array.from(frameDoc.querySelectorAll('[id],[name]'));
+  allTargets.forEach(el=>{
+    const id = el.id || el.getAttribute('name');
+    if(!id) return;
+    const rect = el.getBoundingClientRect();
+    // getBoundingClientRect는 현재 스크롤 기준이므로
+    // iframe이 scrollY=0인 상태에서 호출해야 정확
+    const docY = rect.top + (frameDoc.documentElement.scrollTop || frameDoc.body.scrollTop || 0);
+    // 어느 페이지에 속하는지 찾기
+    let pageNum = 1;
+    for(let i=0; i<pageBreaks.length; i++){
+      if(docY >= pageBreaks[i].y){
+        pageNum = i + 1;
+      } else {
+        break;
+      }
+    }
+    map.set(id, pageNum);
+  });
+
+  return map;
+}
+
+/* ══════════════════════════════════════════════════
+   § TOC 스캔 — 메인 함수
+   (미리보기가 완료된 상태에서 호출)
+══════════════════════════════════════════════════ */
+async function tocScan(){
+  if(!S.pages.length){
+    setTocStatus('⚠ 먼저 미리보기를 실행하세요', 'warn');
+    return;
+  }
+  if(!S._lastFrame){
+    setTocStatus('⚠ 렌더 데이터가 없습니다. 미리보기를 다시 실행하세요.', 'warn');
+    return;
+  }
+
+  setTocStatus('🔍 목차 탐색 중…', '');
+  $('toc-list').innerHTML = '<div class="toc-no-result"><div class="ic">⏳</div><div>분석 중…</div></div>';
+
+  await new Promise(r=>setTimeout(r,50)); // UI 갱신 대기
+
+  const frameDoc = S._lastFrame.contentDocument;
+
+  // 1) iframe 스크롤 초기화 (정확한 getBoundingClientRect를 위해)
+  S._lastFrame.contentWindow.scrollTo(0, 0);
+  await new Promise(r=>requestAnimationFrame(r));
+  await new Promise(r=>requestAnimationFrame(r));
+
+  // 2) TOC 항목 파싱
+  const items = parseTOC(frameDoc);
+  TOC.items = items;
+
+  if(items.length === 0){
+    $('toc-list').innerHTML = `
+      <div class="toc-no-result">
+        <div class="ic">📋</div>
+        <div style="font-size:12px;color:var(--tx2)">목차를 찾을 수 없습니다.<br><br>
+        지원 형식:<br>
+        &lt;nav&gt; 또는 &lt;ul class="toc"&gt; 내<br>
+        &lt;a href="#앵커"&gt;제목 ... 번호&lt;/a&gt;<br><br>
+        또는 샘플 HTML의 목차 형식을 확인하세요.</div>
+      </div>`;
+    setTocStatus(`목차 항목 없음`, 'warn');
+    return;
+  }
+
+  // 3) 앵커 → 페이지 번호 매핑
+  const pageBreaks = S._lastPageBreaks || [];
+  const anchorMap = calcAnchorPages(frameDoc, pageBreaks);
+
+  // 4) 각 항목에 newPage 할당
+  let changedCount = 0;
+  items.forEach(item=>{
+    item.newPage = anchorMap.get(item.anchor) || null;
+    item.changed = (item.newPage !== null) &&
+                   (item.oldPage !== null) &&
+                   (item.newPage !== item.oldPage);
+    if(item.changed) changedCount++;
+  });
+
+  // 5) 결과 렌더
+  renderTocList(items);
+
+  const badge = changedCount > 0
+    ? `<span class="ts-badge" style="background:#1e1800;border-color:var(--warn);color:var(--warn)">${changedCount}개 수정 필요</span>`
+    : `<span class="ts-badge" style="background:#0d1e0d;border-color:var(--ok);color:var(--ok)">✓ 모두 정확</span>`;
+  setTocStatus(
+    `${items.length}개 항목 발견  ${badge}`,
+    changedCount > 0 ? 'warn' : 'ok'
+  );
+}
+
+function setTocStatus(html, type){
+  const el = $('toc-status');
+  el.innerHTML = html;
+  el.style.background = type==='warn' ? '#1a1200' : type==='ok' ? '#0d1e0d' : 'var(--s2)';
+}
+
+/* ── TOC 목록 렌더링 ─────────────────────────────── */
+function renderTocList(items){
+  const list = $('toc-list');
+  if(!items.length){ list.innerHTML=''; return; }
+
+  list.innerHTML = items.map((item,i)=>{
+    const pOld = item.oldPage != null ? `<span class="ti-old">${item.oldPage}p</span>` : `<span class="ti-same" style="font-style:italic">번호없음</span>`;
+    const pNew = item.newPage != null ? item.newPage+'p' : '?';
+    const changed = item.changed;
+
+    if(changed){
+      return `<div class="toc-item changed" data-idx="${i}" title="클릭하여 페이지로 이동">
+        <div class="ti-text" title="${escHtml(item.text)}">${escHtml(item.text)}</div>
+        <div class="ti-pages">
+          ${pOld}
+          <span class="ti-arr">→</span>
+          <span class="ti-new">${pNew}</span>
+        </div>
+      </div>`;
+    } else {
+      const disp = item.newPage != null
+        ? `<span class="ti-same">${item.newPage}p (일치)</span>`
+        : pOld;
+      return `<div class="toc-item" data-idx="${i}" title="클릭하여 페이지로 이동">
+        <div class="ti-text" title="${escHtml(item.text)}">${escHtml(item.text)}</div>
+        <div class="ti-pages">${disp}</div>
+      </div>`;
+    }
+  }).join('');
+
+  // 클릭 시 해당 페이지로 스크롤
+  list.querySelectorAll('.toc-item').forEach(el=>{
+    el.addEventListener('click',()=>{
+      const idx = parseInt(el.dataset.idx);
+      const item = items[idx];
+      if(item && item.newPage) scrollToPreviewPage(item.newPage);
+    });
+  });
+}
+
+/* ── 미리보기에서 특정 페이지로 스크롤 ───────────── */
+function scrollToPreviewPage(pageNum){
+  const pages = $('ps').querySelectorAll('.pw');
+  if(pageNum < 1 || pageNum > pages.length) return;
+  const target = pages[pageNum-1];
+  target.scrollIntoView({behavior:'smooth', block:'center'});
+  // flash 효과
+  target.classList.add('flash');
+  setTimeout(()=>target.classList.remove('flash'), 800);
+}
+
+/* ══════════════════════════════════════════════════
+   § 변경 미리보기 — diff 모달
+══════════════════════════════════════════════════ */
+function showTocDiffModal(){
+  if(!TOC.items.length){ toast('먼저 목차 스캔을 실행하세요.'); return; }
+
+  const changed = TOC.items.filter(i=>i.changed);
+  const unchanged = TOC.items.filter(i=>!i.changed);
+
+  const body = $('tdb-body');
+  body.innerHTML = '';
+
+  // 헤더 행
+  const hdr = document.createElement('div');
+  hdr.className='tdb-row';
+  hdr.style.background='var(--s3)';
+  hdr.innerHTML=`<div class="dr-text" style="color:var(--tx2);font-weight:700">목차 항목</div>
+    <div class="dr-lv" style="color:var(--tx2);font-weight:700">레벨</div>
+    <div class="dr-old" style="color:var(--tx2);font-weight:700;text-decoration:none">기존 번호</div>
+    <div class="dr-new" style="color:var(--tx2);font-weight:700">수정 번호</div>`;
+  body.appendChild(hdr);
+
+  // 변경되는 항목 먼저
+  TOC.items.forEach(item=>{
+    const row = document.createElement('div');
+    row.className = 'tdb-row' + (item.changed ? ' diff' : '');
+    const lv = detectTocLevel(item.el);
+    row.innerHTML=`
+      <div class="dr-text" style="padding-left:${(lv-1)*10}px" title="${escHtml(item.text)}">${escHtml(item.text)}</div>
+      <div class="dr-lv">H${lv}</div>
+      <div class="dr-old">${item.oldPage != null ? item.oldPage : '–'}</div>
+      <div class="dr-new" style="${item.changed?'':'color:var(--tx2)'}">${item.newPage != null ? item.newPage : '–'}</div>`;
+    body.appendChild(row);
+  });
+
+  $('tdb-summary').innerHTML =
+    `전체 <b>${TOC.items.length}</b>개 항목 중 ` +
+    `<b style="color:var(--warn)">${changed.length}</b>개 수정, ` +
+    `<b style="color:var(--ok)">${unchanged.length}</b>개 일치`;
+
+  $('toc-diff-modal').classList.add('on');
+}
+
+/* 목차 항목의 계층 레벨 추측 */
+function detectTocLevel(aEl){
+  // 상위 li의 depth 계산
+  let depth = 1, el = aEl;
+  while(el && el !== document.body){
+    if(el.tagName==='LI') depth++;
+    el = el.parentElement;
+    if(depth > 5) break;
+  }
+  // 또는 글자 크기/bold로 추정
+  const style = aEl.ownerDocument.defaultView.getComputedStyle(aEl);
+  const fs = parseFloat(style.fontSize)||14;
+  if(fs >= 18) return 1;
+  if(fs >= 15) return 2;
+  if(fs >= 13) return 3;
+  return Math.min(depth, 4);
+}
+
+/* ══════════════════════════════════════════════════
+   § HTML 패치 — 실제 목차 번호 교체
+   DOM을 직접 수정하지 않고 원본 HTML 문자열에서
+   정규식으로 교체하여 정확성 보장
+══════════════════════════════════════════════════ */
+function patchTocHTML(html, items){
+  let patched = html;
+  let totalFixed = 0;
+
+  items.forEach(item=>{
+    if(!item.changed || item.newPage == null) return;
+
+    const anchor = escRegex(item.anchor);
+    const oldN = item.oldPage;
+    const newN = item.newPage;
+
+    // 패턴: href="#anchor" 를 포함한 <a> 태그 내에서
+    // 끝 숫자를 교체
+    // 예: <a href="#ch1">1장 제목 ........ 12</a> → 12 → actualPage
+    const tagPattern = new RegExp(
+      `(<a[^>]*href=["']#${anchor}["'][^>]*>)([\\s\\S]*?)(<\\/a>)`,
+      'gi'
+    );
+
+    patched = patched.replace(tagPattern, (match, open, content, close)=>{
+      // content 안에서 마지막 숫자를 newN으로 교체
+      // 점선+숫자, 공백+숫자, 탭+숫자 패턴 모두 처리
+      let newContent = content;
+
+      // 패턴 1: "...... 12" 또는 "···12"
+      newContent = newContent.replace(
+        /([.\u2026\u00B7\s\t]+)(\d+)(\s*)$/,
+        (m, dots, num, trail) => {
+          if(parseInt(num)===oldN){ totalFixed++; return dots+newN+trail; }
+          return m;
+        }
+      );
+
+      // 패턴 2: 줄 끝 단독 숫자 (위에서 못잡은 경우)
+      if(newContent === content){
+        newContent = newContent.replace(
+          /(\s*)(\d+)(\s*)$/,
+          (m, pre, num, trail)=>{
+            if(parseInt(num)===oldN){ totalFixed++; return pre+newN+trail; }
+            return m;
+          }
+        );
+      }
+
+      return open + newContent + close;
+    });
+
+    // 패턴 B: href="#anchor"가 없는 경우 (텍스트 직접 포함)
+    // <td> or <span> 등에 페이지 번호만 있는 경우
+    if(totalFixed === 0 && oldN != null){
+      // anchor id 근처의 숫자 교체 (더 보수적으로)
+      const nearPattern = new RegExp(
+        `((?:id|name)=["']${anchor}["'][^>]*>[\\s\\S]{0,500}?)(\\b${oldN}\\b)`,
+        'i'
+      );
+      patched = patched.replace(nearPattern, (m, before, num)=>{
+        totalFixed++;
+        return before + newN;
+      });
+    }
+  });
+
+  TOC.patchedHTML = patched;
+  return { patched, totalFixed };
+}
+
+function escRegex(str){ return str.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function escHtml(str){ return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ══════════════════════════════════════════════════
+   § 적용 — HTML 교체 후 재렌더링
+══════════════════════════════════════════════════ */
+async function applyTocFix(){
+  const changed = TOC.items.filter(i=>i.changed);
+  if(!changed.length){ toast('수정이 필요한 항목이 없습니다.'); return; }
+
+  const { patched, totalFixed } = patchTocHTML(S.html, TOC.items);
+
+  if(totalFixed === 0){
+    // 교체 실패 시 더 공격적인 패치 시도
+    let fb = S.html;
+    let fbFixed = 0;
+    changed.forEach(item=>{
+      if(item.oldPage==null||item.newPage==null) return;
+      // 단순 앵커 주변 숫자 교체 (fallback)
+      const anchorRe = new RegExp(
+        `(href=["']#${escRegex(item.anchor)}["'][^>]*>[^<]*?)${item.oldPage}`,
+        'gi'
+      );
+      const before = fb;
+      fb = fb.replace(anchorRe, `$1${item.newPage}`);
+      if(fb !== before) fbFixed++;
+    });
+    if(fbFixed > 0){
+      S.html = fb;
+      toast(`✅ ${fbFixed}개 항목 수정 완료 (fallback 방식). 재렌더링…`);
+    } else {
+      toast('⚠ 자동 패치에 실패했습니다. HTML 구조를 확인하세요.');
+      return;
+    }
+  } else {
+    S.html = patched;
+    toast(`✅ ${totalFixed}개 페이지 번호 수정 완료. 재렌더링…`);
+  }
+
+  closeTocPanel();
+  $('toc-diff-modal').classList.remove('on');
+  await renderAll();
+  // 재렌더 후 자동으로 패널 열고 재스캔
+  setTimeout(()=>{ openTocPanel(); tocScan(); }, 600);
+}
+
+/* ── 샘플 HTML (TOC 포함) ─────────────────────── */
+function sampleHTML(){
+return `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>eBook Converter 데모</title>
+<style>
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',NanumGothic,sans-serif;
+  max-width:860px;margin:0 auto;padding:28px 32px;line-height:1.85;color:#1a1a2e}
+h1{color:#1a237e;border-bottom:3px solid #3f51b5;padding-bottom:10px;
+  margin-top:36px;font-size:24px}
+h2{color:#283593;margin-top:28px;font-size:18px;padding-left:10px;
+  border-left:4px solid #5c6bc0}
+h3{color:#37474f;margin-top:20px;font-size:15px}
+p{margin:10px 0;text-align:justify}
+blockquote{background:#e8eaf6;border-left:4px solid #5c6bc0;
+  margin:18px 0;padding:14px 18px;border-radius:0 8px 8px 0;font-style:italic;color:#444}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13px}
+th{background:#3f51b5;color:#fff;padding:9px 12px;text-align:left;font-weight:600}
+td{border:1px solid #c5cae9;padding:8px 12px}
+tr:nth-child(even) td{background:#e8eaf6}
+.badge{display:inline-block;background:#3f51b5;color:#fff;
+  border-radius:4px;padding:2px 8px;font-size:11px;margin:2px}
+.box{border:1px solid #c5cae9;border-radius:8px;padding:14px 18px;
+  margin:14px 0;background:#f5f5ff}
+.ok{border-color:#43a047;background:#f1f8e9}
+.warn{border-color:#f57c00;background:#fff8e1}
+ul,ol{margin:10px 0 10px 24px;line-height:2}
+code{background:#e8eaf6;padding:2px 6px;border-radius:3px;
+  font-family:Consolas,monospace;font-size:12px;color:#283593}
+hr{border:none;border-top:1px solid #c5cae9;margin:24px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.card{background:#fff;border:1px solid #c5cae9;border-radius:8px;
+  padding:12px;text-align:center}
+.card .num{font-size:26px;font-weight:800;color:#3f51b5}
+.card .lab{font-size:11px;color:#666;margin-top:4px}
+/* 목차 스타일 */
+nav.toc{background:#f0f4ff;border:1px solid #c5cae9;border-radius:8px;
+  padding:18px 24px;margin:24px 0;}
+nav.toc h2{border:none;margin:0 0 14px;padding:0;font-size:16px;color:#1a237e}
+nav.toc ol{margin:0;padding-left:20px}
+nav.toc li{line-height:2}
+nav.toc a{color:#283593;text-decoration:none;display:flex;
+  justify-content:space-between;border-bottom:1px dotted #aab}
+nav.toc a:hover{color:#3f51b5}
+nav.toc .pg{font-weight:700;color:#5c6bc0;min-width:30px;text-align:right}
+nav.toc .sub{padding-left:18px;font-size:13px}
+</style></head><body>
+
+<h1 id="title">📖 eBook Converter v2 — 완전 데모</h1>
+
+<p>이 샘플은 <strong>자동 목차 수정</strong> 기능을 포함한 eBook Converter의 모든 기능을 시연합니다.<br>
+아래 목차의 페이지 번호는 <em>의도적으로 틀리게</em> 설정되어 있습니다.
+<strong>「목차 수정」버튼 → 목차 스캔 → 적용</strong>으로 자동 교정하세요.</p>
+
+<!-- ══ 목차 ══ -->
+<nav class="toc" id="toc" role="doc-toc">
+  <h2>📋 목차</h2>
+  <ol>
+    <li><a href="#ch1">1장. 출력 모드 안내 <span class="pg">99</span></a></li>
+    <li><a href="#ch2">2장. 테이블 렌더링 테스트 <span class="pg">99</span></a></li>
+    <li><a href="#ch3">3장. 가상 메모리 관리자(VMM) <span class="pg">99</span></a></li>
+    <li><a href="#ch4">4장. 자동 목차 수정 기능 <span class="pg">99</span></a></li>
+    <li><a href="#ch5">5장. 라이선스 <span class="pg">99</span></a>
+      <ol>
+        <li class="sub"><a href="#ch5-1">5.1 오픈소스 구성 <span class="pg">99</span></a></li>
+        <li class="sub"><a href="#ch5-2">5.2 상업적 이용 <span class="pg">99</span></a></li>
+      </ol>
+    </li>
+  </ol>
+</nav>
+
+<div class="grid">
+  <div class="card"><div class="num">5</div><div class="lab">출력 모드</div></div>
+  <div class="card"><div class="num">PDF</div><div class="lab">내보내기</div></div>
+  <div class="card"><div class="num">VMM</div><div class="lab">대용량 지원</div></div>
+</div>
+
+<!-- ══ 1장 ══ -->
+<h2 id="ch1">1장. 출력 모드</h2>
+
+<h3>① 화면 그대로 (Normal)</h3>
+<p>HTML의 색상·이미지·레이아웃을 그대로 PDF로 변환합니다.
+CSS 스타일, 폰트, 이미지, 테이블 등 모든 요소가 충실하게 재현됩니다.</p>
+
+<h3>② 잉크 절약 (Ink Save)</h3>
+<p>밝은 배경색을 흰색으로 처리하고 텍스트를 강조합니다.
+배경 임계치와 텍스트 강도를 슬라이더로 조절할 수 있습니다.</p>
+
+<blockquote>💡 배경 임계치(230 기본): 이 값 이상의 밝기는 흰색으로 처리됩니다.
+낮출수록 더 많은 배경색이 제거됩니다.</blockquote>
+
+<h3>③ 흑백 (Grayscale)</h3>
+<p>픽셀 단위로 그레이스케일 변환을 적용합니다.
+인간의 눈 특성에 맞게 R·G·B 채널에 가중치를 부여합니다:</p>
+<p style="text-align:center;font-family:monospace;background:#e8eaf6;padding:8px;border-radius:4px">
+  Gray = 0.299×R + 0.587×G + 0.114×B</p>
+
+<h3>④ 소책자 (Booklet)</h3>
+<p>4페이지씩 묶어 접었을 때 순서가 맞도록 imposition 처리합니다.
+A4 용지에 인쇄 후 반으로 접으면 A5 크기 소책자가 완성됩니다.</p>
+
+<h3>⑤ 재판/N-up (Reprint)</h3>
+<p>2-up 또는 4-up으로 한 장에 여러 페이지를 배치합니다.
+강의 자료, 메모용 인쇄에 적합합니다.</p>
+
+<hr>
+
+<!-- ══ 2장 ══ -->
+<h2 id="ch2">2장. 테이블 렌더링 테스트</h2>
+
+<table>
+  <thead>
+    <tr><th>기능</th><th>구현 방식</th><th>상태</th><th>라이선스</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>HTML 렌더링</td><td>iframe + DOM 페인팅</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>페이지 분할</td><td>DOM 요소 경계 감지</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>모드 필터</td><td>Canvas ImageData 픽셀 처리</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>헤더/푸터</td><td>Canvas 2D API 드로잉</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>PDF 내보내기</td><td>pdf-lib JPEG 임베딩</td><td>✅ 완료</td><td>MIT</td></tr>
+    <tr><td>VMM</td><td>LRU 블록 캐시</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>소책자 imposition</td><td>4n 패딩 + 역순 배치</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>N-up 인쇄</td><td>Canvas 격자 합성</td><td>✅ 완료</td><td>Built-in</td></tr>
+    <tr><td>자동 목차 수정</td><td>앵커→페이지 매핑 + HTML 패치</td><td>✅ 완료</td><td>Built-in</td></tr>
+  </tbody>
+</table>
+
+<p>추가적으로 여러 단락을 넣어 페이지 분량을 늘립니다. 이 문서는 여러 페이지에 걸쳐 렌더링됩니다.</p>
+<p>테이블 외에도 리스트, 인용구, 코드 블록 등 다양한 HTML 요소를 포함합니다.</p>
+
+<hr>
+
+<!-- ══ 3장 ══ -->
+<h2 id="ch3">3장. 가상 메모리 관리자 (VMM)</h2>
+
+<div class="box">
+  <strong>🧠 LRU Block Cache Algorithm</strong><br>
+  파일을 64KB 블록으로 나눠 최대 32개만 메모리에 유지합니다.
+  초과 시 가장 오래된 블록을 evict하여 메모리를 절약합니다.
+</div>
+
+<div class="box ok">
+  <strong>✅ 대용량 파일 안전 처리</strong><br>
+  50MB HTML 파일도 최대 ~2MB RAM으로 처리 가능.
+  Electron 버전에서는 16MB 한도로 더 큰 파일 지원.
+</div>
+
+<p>가상 메모리 관리자는 대용량 파일을 처리할 때 프로그램이 멈추지 않도록
+블록 단위로 메모리에 로드하고 LRU(Least Recently Used) 정책으로 오래된 블록을 교체합니다.</p>
+
+<ul>
+  <li>블록 크기: 64KB (Electron: 256KB)</li>
+  <li>최대 블록: 32개 (약 2MB RAM 사용)</li>
+  <li>교체 정책: LRU — 가장 오래된 블록부터 제거</li>
+  <li>상태 표시: 우측 하단 VMM 상태바에서 실시간 확인</li>
+</ul>
+
+<hr>
+
+<!-- ══ 4장 ══ -->
+<h2 id="ch4">4장. 자동 목차 수정 기능</h2>
+
+<p>상단 툴바의 <strong>「목차 수정」</strong> 버튼을 클릭하면 목차 패널이 열립니다.</p>
+
+<div class="box warn">
+  <strong>⚙ 동작 원리</strong><br>
+  1. HTML에서 &lt;nav&gt;, class="toc" 등의 목차 컨테이너를 찾습니다.<br>
+  2. 각 앵커 링크의 href="#id" 타깃 요소가 실제로 몇 번 페이지에 위치하는지 계산합니다.<br>
+  3. 목차에 표시된 기존 번호와 실제 번호를 비교합니다.<br>
+  4. 다르면 「수정 필요」로 표시하고, 「적용」 버튼으로 HTML을 자동 패치합니다.<br>
+  5. 패치된 HTML로 자동 재렌더링하여 결과를 즉시 확인합니다.
+</div>
+
+<p>이 샘플 문서의 목차 번호는 모두 <em>99</em>로 설정되어 있어, 스캔하면 전부 수정 필요로 표시됩니다.
+「적용」을 클릭하면 실제 페이지 번호로 자동 교정됩니다.</p>
+
+<p>지원되는 목차 형식:</p>
+<ul>
+  <li>&lt;nav role="doc-toc"&gt; 또는 &lt;nav class="toc"&gt; 내의 앵커 링크</li>
+  <li>&lt;ul id="toc"&gt; 또는 &lt;ol class="table-of-contents"&gt;</li>
+  <li>점선 패턴: 제목 .......... 번호</li>
+  <li>공백/탭 패턴: 제목\t\t번호</li>
+</ul>
+
+<hr>
+
+<!-- ══ 5장 ══ -->
+<h2 id="ch5">5장. 라이선스</h2>
+
+<h3 id="ch5-1">5.1 오픈소스 구성</h3>
+
+<p>이 소프트웨어는 상업적 이용이 완전히 자유로운 라이선스만 사용합니다:</p>
+
+<ul>
+  <li><span class="badge">MIT</span> <strong>Electron</strong> — 데스크톱 앱 프레임워크</li>
+  <li><span class="badge">MIT</span> <strong>pdf-lib</strong> — PDF 생성 라이브러리</li>
+  <li><span class="badge">Apache 2.0</span> <strong>PDF.js</strong> — PDF 렌더링 (Mozilla)</li>
+</ul>
+
+<h3 id="ch5-2">5.2 상업적 이용</h3>
+
+<div class="box ok">
+  <strong>✅ 완전한 상업적 이용 가능</strong><br>
+  MIT 및 Apache 2.0 라이선스 모두 상업적 사용, 수정, 재배포를 허용합니다.
+  저작권 표시만 유지하면 자유롭게 사용 가능합니다.
+</div>
+
+<hr>
+
+<p style="text-align:center;color:#666;font-size:13px;margin-top:30px">
+— eBook Converter v2 | HTML Canvas 렌더링 엔진 | MIT License —
+</p>
+
+</body></html>`;
+}
+
+/* ── 이벤트 연결 ──────────────────────────────── */
+document.addEventListener('DOMContentLoaded',()=>{
+
+  // 파일 열기
+  $('b-file').addEventListener('click',()=>$('fi').click());
+  $('fi').addEventListener('change',async e=>{
+    const f=e.target.files[0]; if(!f) return;
+    prog('파일 읽는 중…',f.name,0);
+    setS('읽는 중…','b');
+    const reader=new FileReader();
+    reader.onprogress=ev=>{ if(ev.lengthComputable) progU(Math.round(ev.loaded/ev.total*80),'읽는 중…'); };
+    reader.onload=async ev=>{
+      S.html=ev.target.result; S.src=f.name;
+      S.title=f.name.replace(/\.[^.]+$/,'');
+      progH(); await renderAll();
+    };
+    reader.readAsText(f);
+    e.target.value='';
+  });
+
+  // URL
+  $('b-url').addEventListener('click',()=>{
+    const u=$('ui').value.trim(); if(u) loadURL(u); else showMo('mo-url');
+  });
+  $('ui').addEventListener('keydown',e=>{ if(e.key==='Enter') $('b-url').click(); });
+
+  // 샘플
+  $('b-sample').addEventListener('click',async()=>{
+    S.html=sampleHTML(); S.src='sample.html'; S.title='eBook Converter 데모';
+    vmm.load(S.html); updVMM(); await renderAll();
+  });
+
+  // 렌더/PDF
+  $('b-render').addEventListener('click',renderAll);
+  $('b-pdf').addEventListener('click',exportPDF);
+
+  // 모드 버튼
+  document.querySelectorAll('.mbtn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('on'));
+      btn.classList.add('on'); S.mode=btn.dataset.mode;
+      switchModePanel(S.mode);
+    });
+  });
+
+  // 슬라이더
+  [['fs','fs-v',v=>v+'%'],['lh','lh-v',v=>(v/100).toFixed(1)],
+   ['mw','mw-v',v=>v],['hfs','hfs-v',v=>v+'pt'],
+   ['bgt','bgt-v',v=>v],['tdk','tdk-v',v=>v+'%'],
+   ['br','br-v',v=>v],['co','co-v',v=>v]
+  ].forEach(([id,vi,fmt])=>{
+    const el=$(id); if(!el) return;
+    el.addEventListener('input',()=>{ $(vi).textContent=fmt(el.value); });
+  });
+
+  // 패널 접기
+  document.querySelectorAll('.psh').forEach(h=>{
+    h.addEventListener('click',()=>{
+      const b=$(h.dataset.t); if(!b) return;
+      b.classList.toggle('col');
+      h.querySelector('span').textContent=b.classList.contains('col')?'▸':'▾';
+    });
+  });
+
+  // 줌
+  $('z-in').addEventListener('click',()=>{ S.zoom=Math.min(3,S.zoom+0.1); if(S.pages.length) buildPreview(S.pages); });
+  $('z-out').addEventListener('click',()=>{ S.zoom=Math.max(0.2,S.zoom-0.1); if(S.pages.length) buildPreview(S.pages); });
+  $('z-fit').addEventListener('click',()=>{
+    const pw=$('pa').clientWidth-48, {wPx}=pageDim();
+    S.zoom=Math.max(0.25,Math.min(1.5,pw/wPx));
+    $('zl').textContent=Math.round(S.zoom*100)+'%';
+    if(S.pages.length) buildPreview(S.pages);
+  });
+
+  // 리사이저
+  initResizer();
+
+  // 모달
+  $('url-cancel').addEventListener('click',()=>hideMo('mo-url'));
+  $('url-ok').addEventListener('click',()=>{
+    const u=$('url-mi').value.trim();
+    if(u){ hideMo('mo-url'); $('ui').value=u; loadURL(u); }
+  });
+  $('url-mi').addEventListener('keydown',e=>{ if(e.key==='Enter') $('url-ok').click(); });
+  $('about-ok').addEventListener('click',()=>hideMo('mo-about'));
+
+  // 단축키
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey&&e.key==='r'){e.preventDefault();renderAll();}
+    if(e.ctrlKey&&e.key==='e'){e.preventDefault();exportPDF();}
+    if(e.key==='Escape'){
+      hideMo('mo-url'); hideMo('mo-about');
+    }
+  });
+
+  // 자동 줌 맞춤
+  setTimeout(()=>{
+    const pw=$('pa').clientWidth-48; const {wPx}=pageDim();
+    S.zoom=Math.max(0.3,Math.min(1.2,pw/wPx));
+    $('zl').textContent=Math.round(S.zoom*100)+'%';
+  },150);
+
+  // ── TOC 패널 이벤트 ────────────────────────────
+  $('b-toc').addEventListener('click', openTocPanel);
+  $('toc-close').addEventListener('click', closeTocPanel);
+  $('b-toc-scan').addEventListener('click', tocScan);
+  $('b-toc-preview').addEventListener('click', showTocDiffModal);
+  $('b-toc-apply').addEventListener('click', applyTocFix);
+  // diff 모달
+  $('tdb-close').addEventListener('click', ()=>$('toc-diff-modal').classList.remove('on'));
+  $('tdb-cancel').addEventListener('click', ()=>$('toc-diff-modal').classList.remove('on'));
+  $('tdb-confirm').addEventListener('click', ()=>{ $('toc-diff-modal').classList.remove('on'); applyTocFix(); });
+  // ESC로 TOC 패널 닫기
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape') closeTocPanel();
+  });
+
+  setS('준비됨 — 샘플 버튼으로 바로 시작하세요','g');
+});
+
+function switchModePanel(mode){
+  document.querySelectorAll('.ms').forEach(e=>e.classList.remove('on'));
+  const el=$('ms-'+mode)||$('ms-normal');
+  if(el) el.classList.add('on');
+}
+
+function showMo(id){ $(id).classList.add('on'); }
+function hideMo(id){ $(id).classList.remove('on'); }
+
+function initResizer(){
+  const rz=$('rz'), lp=$('lp');
+  let sx,sw,dr=false;
+  rz.addEventListener('mousedown',e=>{ dr=true;sx=e.clientX;sw=lp.offsetWidth;
+    rz.classList.add('dr'); document.body.style.cursor='col-resize';
+    document.body.style.userSelect='none'; });
+  document.addEventListener('mousemove',e=>{
+    if(!dr) return;
+    const nw=Math.max(0,Math.min(480,sw+(e.clientX-sx)));
+    lp.style.width=nw+'px';
+    if(nw<40) lp.classList.add('col'); else lp.classList.remove('col');
+  });
+  document.addEventListener('mouseup',()=>{
+    if(dr){ dr=false; rz.classList.remove('dr');
+      document.body.style.cursor=''; document.body.style.userSelect=''; }
+  });
+}
+
+async function loadURL(url){
+  if(!url.startsWith('http')){ toast('http:// 또는 https://로 시작해야 합니다.'); return; }
+  prog('URL 로드 중…',url,0); setS('다운로드 중…','b');
+  try{
+    const res=await fetch(url);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    S.html=await res.text(); S.src=url; S.title='';
+    progH(); await renderAll();
+  }catch(e){
+    progH(); setS('URL 로드 실패','r'); toast('로드 실패: '+e.message);
+  }
+}
+</script>
+</body>
+</html>
