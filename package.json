@@ -1,0 +1,53 @@
+{
+  "name": "ebook-converter",
+  "version": "1.0.0",
+  "description": "HTML to eBook PDF Converter - Desktop Application",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --dir",
+    "build-win": "electron-builder --win --x64",
+    "build-linux": "electron-builder --linux --x64",
+    "build-mac": "electron-builder --mac"
+  },
+  "keywords": [
+    "ebook",
+    "pdf",
+    "html",
+    "converter",
+    "electron"
+  ],
+  "author": "eBook Converter",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  },
+  "build": {
+    "appId": "com.ebookconverter.convert",
+    "productName": "eBook Converter",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!node_modules/.cache/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon.png"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.icns"
+    }
+  }
+}
